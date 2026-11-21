@@ -3,8 +3,8 @@ import math
 import os
 import sys
 import time
-from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal, QPointF
-from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont
+from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal, QPointF, QRectF
+from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont, QPainterPath, QFontMetrics
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget, QSizePolicy)
 from . import VERSION
@@ -129,20 +129,19 @@ class HoloCore(QWidget):
         p.setBrush(core)
         p.setPen(QPen(QColor("#53ddff"),2))
         p.drawEllipse(QPointF(cx,cy),r*.66,r*.66)
-        p.setPen(QColor("#8cecff"))
-        f=QFont("DejaVu Sans",10,QFont.Weight.Bold)
-        p.setFont(f)
-        p.drawText(int(cx-r*.6),int(cy-r*.34),int(r*1.2),25,Qt.AlignmentFlag.AlignCenter,"TOTAL FARM HASHRATE")
-        p.setPen(QColor("#78ffb0"))
-        f.setPointSize(max(17,min(35,int(r*.20))))
-        f.setWeight(QFont.Weight.Black)
-        p.setFont(f)
-        p.drawText(int(cx-r*.65),int(cy-r*.13),int(r*1.3),int(r*.45),Qt.AlignmentFlag.AlignCenter,f"{self.rate/1000:,.2f} KH/s")
-        p.setPen(QColor("#d1faff"))
-        f.setPointSize(10)
-        f.setWeight(QFont.Weight.DemiBold)
-        p.setFont(f)
-        p.drawText(int(cx-r*.6),int(cy+r*.26),int(r*1.2),26,Qt.AlignmentFlag.AlignCenter,f"{self.active}/{self.expected} VERIFIED MINERS")
+        # All center text is constrained to the inner disk and fitted by actual font metrics.
+        def center_text(text, ypos, target_width, point_size, color, weight=QFont.Weight.Bold):
+            font=QFont("DejaVu Sans",point_size,weight)
+            while font.pointSize()>10 and QFontMetrics(font).horizontalAdvance(text)>target_width:
+                font.setPointSize(font.pointSize()-1)
+                p.setFont(font)
+            p.setFont(font)
+            p.setPen(QColor(color))
+            rect=QRectF(cx-target_width/2,ypos,target_width,point_size*2.2)
+            p.drawText(rect,Qt.AlignmentFlag.AlignHCenter|Qt.AlignmentFlag.AlignVCenter,text)
+        center_text("TOTAL FARM HASHRATE",cy-r*.37,r*1.05,10,"#8cecff")
+        center_text(f"{self.rate/1000:,.2f} KH/s",cy-r*.18,r*1.13,max(17,min(31,int(r*.16))),"#78ffb0",QFont.Weight.Black)
+        center_text(f"{self.active}/{self.expected} VERIFIED MINERS",cy+r*.15,r*1.03,10,"#d1faff")
         if len(self.samples)>1:
             p.setPen(QPen(QColor(71,229,253,155),2))
             bottom=h-19
@@ -207,7 +206,7 @@ class Machine(Glass):
 class CommandDeck(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("MEGATRON XMR 2.0 • COMMAND DECK")
+        self.setWindowTitle("MEGATRON XMR 2.0 • COMMAND DECK")\n        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)\n        self._drag_origin=None
         self.resize(1510,890)
         self.config=read_config()
         self.pool=QThreadPool.globalInstance()
@@ -276,6 +275,17 @@ class CommandDeck(QMainWindow):
         self.odds.setObjectName("muted")
         network.body.addWidget(self.odds)
         left.addWidget(network)
+        # Use the otherwise empty port-side bay for compact live system instrumentation.
+        signal=Glass(CYAN)
+        signal.body.addWidget(self.small_label("ARRAY SIGNAL / STATUS"))
+        self.array_signal=QLabel("AWAITING FIRST TELEMETRY")
+        self.array_signal.setObjectName("muted")
+        self.array_signal.setWordWrap(True)
+        signal.body.addWidget(self.array_signal)
+        self.array_time=QLabel("LAST SCAN  —")
+        self.array_time.setObjectName("muted")
+        signal.body.addWidget(self.array_time)
+        left.addWidget(signal)
         left.addStretch()
         bridge.addLayout(left,2)
 
@@ -308,7 +318,7 @@ class CommandDeck(QMainWindow):
         activity.body.addWidget(self.small_label("◈  LIVE FARM ACTIVITY  /  OBSERVED SIGNAL"))
         self.activity=QLabel("Awaiting fresh readings…")
         self.activity.setObjectName("activity")
-        self.activity.setWordWrap(True)
+        self.activity.setWordWrap(True)\n        self.activity.setMinimumHeight(84)
         activity.body.addWidget(self.activity)
         bottom.addWidget(activity,5)
         control=Glass(ORANGE)
@@ -346,7 +356,7 @@ class CommandDeck(QMainWindow):
             QPushButton {background:rgba(14,33,58,240);color:#43deff;border:1px solid #219ad1;border-radius:9px;padding:11px;font-weight:bold;}
             QPushButton:hover:enabled {background:#145475;color:white;}
             QPushButton:disabled {color:#76818b;background:rgba(19,27,40,150);border:1px solid #414e60;}
-            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
+            QPushButton#windowControl {min-width:22px;max-width:26px;padding:5px;border-color:#1c6687;color:#b4d8e9;}\n            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
             QPushButton#recover:enabled {background:#075425;color:#98ffad;border:2px solid #37fc75;}
             QPushButton#stop:enabled {background:#761b2a;color:white;border:2px solid #ff4a6b;}
         """)
@@ -358,6 +368,20 @@ class CommandDeck(QMainWindow):
         self.update_timer.timeout.connect(self.check_updates)
         self.update_timer.start(15000)
         QTimer.singleShot(1500,self.check_updates)
+
+    def mousePressEvent(self,event):
+        if event.button()==Qt.MouseButton.LeftButton and event.position().y()<90:
+            self._drag_origin=event.globalPosition().toPoint()-self.frameGeometry().topLeft()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self,event):
+        if self._drag_origin is not None and event.buttons() & Qt.MouseButton.LeftButton and not self.isMaximized():
+            self.move(event.globalPosition().toPoint()-self._drag_origin)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self,event):
+        self._drag_origin=None
+        super().mouseReleaseEvent(event)
 
     @staticmethod
     def small_label(text):
@@ -397,6 +421,8 @@ class CommandDeck(QMainWindow):
         expected=1+len(self.config["workers"])
         self.combined.setText(f"{total:,.1f} H/s" if active else "— H/s")
         self.core.ingest(total,count,expected)
+        self.array_signal.setText(f"{count} LIVE LINKS  /  {expected} CONFIGURED\\nXMRIG API • SSH • MONEROD")
+        self.array_time.setText("LAST SCAN  "+time.strftime("%H:%M:%S"))
         self.online.setText(f"{count}/{expected} VERIFIED HASHING" if count == expected else f"{count}/{expected} VERIFIED • PARTIAL/UNAVAILABLE")
         self.status.setText(f"{count}/{expected} LIVE MINERS")
         self.status.setStyleSheet("color:#62ff92" if count==expected else "color:#ffae58")
