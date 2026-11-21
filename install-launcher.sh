@@ -24,7 +24,7 @@ entry=(
     'Name=Megatron XMR 2.0\n'
     'Comment=Futuristic Monero farm command center\n'
     'Exec='+q(root/'.venv/bin/python')+' '+q(root/'app.py')+'\n'
-    'Path='+q(root)+'\n'
+    'Path='+str(root)+'\n'
     'Icon='+str(root/'assets/monero.svg')+'\n'
     'Terminal=false\nCategories=Utility;System;\n'
 )
