@@ -10,6 +10,9 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, Q
 from . import VERSION
 from .farm import collect, read_config
 from .updater import GitUpdate
+from .block_alarm import check_rewards, new_block_rewards
+from PySide6.QtWidgets import QMessageBox
+import subprocess
 
 GREEN="#62ff92"
 CYAN="#2ad9ff"
@@ -17,19 +20,22 @@ ORANGE="#ff9d38"
 
 
 class Signals(QObject):
-    done=Signal(object, object)
+    done=Signal(object, object, object)
     failed=Signal(str)
 
 
 class CollectJob(QRunnable):
-    def __init__(self, workers):
+    def __init__(self, workers, wallet):
         super().__init__()
         self.workers=workers
+        self.wallet=wallet
         self.signals=Signals()
 
     def run(self):
         try:
-            self.signals.done.emit(*collect(self.workers))
+            readings,node=collect(self.workers)
+            wallet=check_rewards(self.wallet)
+            self.signals.done.emit(readings,node,wallet)
         except Exception as exc:
             self.signals.failed.emit(str(exc))
 
@@ -219,6 +225,8 @@ class CommandDeck(QMainWindow):
         self.update_state="checking"
         self.last_readings=[]
         self.last_node={}
+        self.alarm_process=None
+        self.alarm_active=False
         self.history=[]
         back=Space()
         self.setCentralWidget(back)
@@ -295,7 +303,27 @@ class CommandDeck(QMainWindow):
         self.odds=QLabel("Daily chance: —")
         self.odds.setObjectName("muted")
         network.body.addWidget(self.odds)
+        self.odds_week=QLabel("7-day chance: —")
+        self.odds_week.setObjectName("muted")
+        network.body.addWidget(self.odds_week)
         left.addWidget(network)
+        alarm=Glass(ORANGE)
+        alarm.body.addWidget(self.small_label("◈ BLOCK REWARD ALARM"))
+        self.alarm_label=QLabel("CHECKING WALLET RPC…")
+        self.alarm_label.setObjectName("muted")
+        self.alarm_label.setWordWrap(True)
+        alarm.body.addWidget(self.alarm_label)
+        row=QHBoxLayout()
+        self.test_alarm_button=QPushButton("TEST ALARM")
+        self.test_alarm_button.setObjectName("smallButton")
+        self.test_alarm_button.clicked.connect(lambda: self.play_alarm("TEST ALARM • NO BLOCK FOUND"))
+        row.addWidget(self.test_alarm_button)
+        self.silence_button=QPushButton("SILENCE")
+        self.silence_button.setObjectName("smallButton")
+        self.silence_button.clicked.connect(self.silence_alarm)
+        row.addWidget(self.silence_button)
+        alarm.body.addLayout(row)
+        left.addWidget(alarm)
         # Use the otherwise empty port-side bay for compact live system instrumentation.
         signal=Glass(CYAN)
         signal.body.addWidget(self.small_label("ARRAY SIGNAL / STATUS"))
@@ -392,6 +420,30 @@ class CommandDeck(QMainWindow):
         self.update_timer.start(15000)
         QTimer.singleShot(1500,self.check_updates)
 
+    def silence_alarm(self):
+        self.alarm_active=False
+        if self.alarm_process is not None and self.alarm_process.poll() is None:
+            self.alarm_process.terminate()
+        self.alarm_process=None
+        self.alarm_label.setText("ALARM SILENCED")
+
+    def play_alarm(self,message):
+        self.silence_alarm()
+        self.alarm_active=True
+        self.alarm_message=message
+        self.alarm_label.setText(message)
+        self.alarm_label.setStyleSheet("color:#ffae58;font-weight:900;")
+        # Linux desktop sound; nonblocking, with a visual fallback.
+        try:
+            from shutil import which
+            sound="/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
+            if which("paplay") and os.path.isfile(sound):
+                self.alarm_process=subprocess.Popen(["paplay",sound],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            elif which("canberra-gtk-play"):
+                self.alarm_process=subprocess.Popen(["canberra-gtk-play","-i","alarm-clock-elapsed"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
     def toggle_fullscreen(self):
         if self.isFullScreen():
             self.showNormal()
@@ -433,7 +485,7 @@ class CommandDeck(QMainWindow):
         if self.pending or self.updating:
             return
         self.pending=True
-        task=CollectJob(self.config["workers"])
+        task=CollectJob(self.config["workers"],self.config.get("wallet_rpc",{}))
         self._active_job=task
         task.signals.done.connect(self.received)
         task.signals.failed.connect(self.failed)
@@ -446,10 +498,22 @@ class CommandDeck(QMainWindow):
         self.activity.setText(error)
         self.render([],{})
 
-    def received(self,readings,node):
+    def received(self,readings,node,wallet_result):
         self.pending=False
         self._active_job=None
         self.render(readings,node)
+        rewards,state=wallet_result
+        self.alarm_label.setText(state)
+        if rewards is not None:
+            try:
+                found=new_block_rewards(rewards,self.config.get("wallet_rpc",{}).get("address",""))
+                if found:
+                    amount=sum(t.get("amount",0) for t in found)/1e12
+                    self.play_alarm(f"BLOCK REWARD CONFIRMED • {amount:.12f} XMR")
+            except (OSError,ValueError) as exc:
+                self.alarm_label.setText("ALARM STATE ERROR: "+str(exc)[:80])
+        if self.alarm_active:
+            self.alarm_label.setText(self.alarm_message)
 
     def render(self,readings,node):
         self.last_readings=readings
@@ -471,7 +535,9 @@ class CommandDeck(QMainWindow):
         difficulty=node.get("difficulty")
         self.difficulty.setText(f"Difficulty: {difficulty:,.0f}" if isinstance(difficulty,(float,int)) else "Difficulty: unavailable")
         daily=-math.expm1(-total*86400/difficulty)*100 if total>0 and isinstance(difficulty,(int,float)) and difficulty>0 else None
-        self.odds.setText(f"Daily chance: {daily:.5f}%" if daily is not None else "Daily chance: unavailable")
+        self.odds.setText(f"24-hour chance: {daily:.5f}%" if daily is not None else "24-hour chance: unavailable")
+        weekly=-math.expm1(-total*604800/difficulty)*100 if total>0 and isinstance(difficulty,(int,float)) and difficulty>0 else None
+        self.odds_week.setText(f"7-day chance: {weekly:.5f}%" if weekly is not None else "7-day chance: unavailable")
         for index,card in enumerate(self.cards):
             if index<len(readings):
                 card.show_reading(readings[index])
