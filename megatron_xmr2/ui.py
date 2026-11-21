@@ -11,6 +11,7 @@ from . import VERSION
 from .farm import collect, read_config
 from .updater import GitUpdate
 from .block_alarm import check_rewards, new_block_rewards
+from .settings import SettingsDialog
 from PySide6.QtWidgets import QMessageBox
 import subprocess
 
@@ -250,6 +251,10 @@ class CommandDeck(QMainWindow):
         self.update_label=QLabel("CHECKING GIT…")
         self.update_label.setObjectName("muted")
         top.addWidget(self.update_label)
+        settings_button=QPushButton("⚙ SETTINGS")
+        settings_button.setToolTip("Wallet and electricity configuration")
+        settings_button.clicked.connect(self.open_settings)
+        top.addWidget(settings_button)
         self.update_button=QPushButton("UPDATE")
         self.update_button.clicked.connect(lambda: self.check_updates(True))
         self.update_button.setEnabled(False)
@@ -307,6 +312,12 @@ class CommandDeck(QMainWindow):
         self.odds_week.setObjectName("muted")
         network.body.addWidget(self.odds_week)
         left.addWidget(network)
+        electric=Glass(CYAN)
+        electric.body.addWidget(self.small_label("ELECTRICITY  /  FARM COST"))
+        self.electric_label=QLabel("Power draw not configured")
+        self.electric_label.setObjectName("muted")
+        electric.body.addWidget(self.electric_label)
+        left.addWidget(electric)
         alarm=Glass(ORANGE)
         alarm.body.addWidget(self.small_label("◈ BLOCK REWARD ALARM"))
         self.alarm_label=QLabel("CHECKING WALLET RPC…")
@@ -444,6 +455,14 @@ class CommandDeck(QMainWindow):
         except OSError:
             pass
 
+    def open_settings(self):
+        dialog=SettingsDialog(self.config,self)
+        if dialog.exec():
+            self.config=dialog.config
+            self.timer.setInterval(1000*self.config["poll_seconds"])
+            self.render(self.last_readings,self.last_node)
+            self.refresh()
+
     def toggle_fullscreen(self):
         if self.isFullScreen():
             self.showNormal()
@@ -538,6 +557,10 @@ class CommandDeck(QMainWindow):
         self.odds.setText(f"24-hour chance: {daily:.5f}%" if daily is not None else "24-hour chance: unavailable")
         weekly=-math.expm1(-total*604800/difficulty)*100 if total>0 and isinstance(difficulty,(int,float)) and difficulty>0 else None
         self.odds_week.setText(f"7-day chance: {weekly:.5f}%" if weekly is not None else "7-day chance: unavailable")
+        power=self.config.get("electricity") or {}
+        watts=float(power.get("farm_watts",0) or 0)
+        rate=float(power.get("rate_usd_kwh",0.1174))
+        self.electric_label.setText(f"{watts:,.0f} W  •  ${watts*24/1000*rate:.2f}/day  •  ${watts*24*30/1000*rate:.2f}/30d (estimated)" if watts>0 else "Set measured farm watts in ⚙ SETTINGS")
         for index,card in enumerate(self.cards):
             if index<len(readings):
                 card.show_reading(readings[index])
