@@ -34,6 +34,26 @@ button:hover{background:#185574}
 #alarm.alert{animation:pulse .5s infinite alternate}@keyframes pulse{to{filter:brightness(2)}}
 #state{position:absolute;top:367px;left:710px;width:500px;text-align:center;font-size:17px;color:#9cc8da}
 #power{position:absolute;top:831px;left:55px;color:#9de7ff;font-size:20px}
+
+#deck{background:#020914 url('../assets/command-deck-reference.png') center/100% 100% no-repeat!important}
+#deck:before,#deck:after,.bar,.sub,h1,.worker,.hash,.coin-wrap,.orbit,.footer,#power,#state{display:none!important}
+.toolbar{top:8px!important;right:12px!important;transform:scale(.72);transform-origin:top right;opacity:.85}
+.live{position:absolute;z-index:4;color:#7dff8d;text-shadow:0 0 12px #00ff55,0 2px 4px black;font-weight:900;text-align:center}
+#live-total{top:200px;left:560px;width:790px;font-size:76px;background:#001507d9}
+#live-online{top:288px;left:745px;width:420px;font-size:24px;background:#001507d9}
+.live-worker{top:455px;font-size:43px;background:#001507d9;border-radius:10px}
+#live-worker0{left:325px;width:260px}#live-worker1{left:915px;width:250px}#live-worker2{left:1500px;width:240px}
+#live-farm{position:absolute;top:214px;left:105px;width:230px;z-index:4;display:grid;gap:10px;font-size:19px;color:#60ff81;font-weight:700}
+#live-farm span{background:#00151bd9;padding:8px}
+#live-network{position:absolute;top:228px;left:1400px;width:280px;z-index:4;color:#dcf7ff;font-size:19px;line-height:1.7;background:#00121bd9;padding:8px}
+#live-odds{position:absolute;bottom:8px;left:690px;width:550px;z-index:5;text-align:center;background:#00171cf2;border:1px solid #24d8ff;border-radius:8px;color:#adffc3;font-size:17px;padding:8px}
+#live-alarm{position:absolute;bottom:8px;right:20px;z-index:5;display:flex;gap:4px}
+#live-alarm button{padding:7px 10px;font-size:14px}
+#live-coin{position:absolute;left:825px;top:670px;width:260px;height:150px;z-index:3;pointer-events:none;perspective:700px}
+#live-coin .coin{width:140px;height:140px;margin:auto;animation:spin 7s linear infinite}
+#live-coin .coin span{font-size:78px}
+#live-status{position:absolute;top:361px;left:650px;width:600px;text-align:center;font-size:15px;color:#d5ffea;z-index:4}
+#live-controls{position:absolute;left:590px;top:860px;width:720px;text-align:center;color:#ffc38b;font-size:15px;z-index:4}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -42,6 +62,14 @@ button:hover{background:#185574}
 <section class="glass worker w1"><h2 id="name0">MEGATRON</h2><div class="symbol">⌘</div><div class="rate" id="rate0">— H/s</div><div class="status" id="status0">CHECKING</div></section>
 <section class="glass worker w2"><h2 id="name1">DELL 5400</h2><div class="symbol">▣</div><div class="rate" id="rate1">— H/s</div><div class="status" id="status1">CHECKING</div></section>
 <section class="glass worker w3"><h2 id="name2">DELL 5420</h2><div class="symbol">▣</div><div class="rate" id="rate2">— H/s</div><div class="status" id="status2">CHECKING</div></section>
+
+<div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
+<div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span></div>
+<div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br>Block time: ~2 min<br>Share: <b id="netshare">—</b></div>
+<div id="live-worker0" class="live live-worker">— H/s</div><div id="live-worker1" class="live live-worker">— H/s</div><div id="live-worker2" class="live live-worker">— H/s</div>
+<div id="live-coin"><div class="coin"><span>M</span></div></div><div id="live-status">CONNECTING TO LIVE MINERS</div>
+<div id="live-controls">FARM CONTROLS DISABLED • READ-ONLY UNTIL SAFETY VERIFIED</div>
+<div id="live-odds">24H: — | 7D: —</div><div id="live-alarm"><button id="live-test">🔊 TEST</button><button id="live-silence">SILENCE</button></div>
 <div class="coin-wrap"><div class="coin"><span>M</span></div></div><div class="orbit"></div>
 <div id="power">ELECTRICITY • SET FARM WATTS IN SETTINGS</div>
 <footer class="footer"><div id="alarm"><button id="test">🔊 TEST ALARM</button><button id="silence">SILENCE</button><span id="alarmText">BLOCK ALARM • WALLET NOT VERIFIED</span></div><div id="odds">24H: — &nbsp; | &nbsp; 7D: —</div></footer>
@@ -50,17 +78,17 @@ button:hover{background:#185574}
 const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=null;
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
-function update(data){if(data.error){el('state').textContent='TELEMETRY ERROR: '+data.error;return}
-el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
+function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
+el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
 el('state').textContent='NODE '+(data.synced?'SYNCED':'NOT VERIFIED')+' • BLOCK '+(data.height||'—')+' • DIFFICULTY '+(data.difficulty?Number(data.difficulty).toLocaleString():'—');
-(data.workers||[]).slice(0,3).forEach((w,i)=>{el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
+(data.workers||[]).slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
 el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocaleString():'—')+'  |  7D: '+(data.odds7?'1 in '+Number(data.odds7).toLocaleString():'—');
-const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
+el('live-odds').textContent=el('odds').textContent;const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
 el('power').textContent=w>0?'ELECTRICITY • '+w.toLocaleString()+' W • $'+(w*p*24/1000).toFixed(2)+'/DAY (EST.)':'ELECTRICITY • SET FARM WATTS IN SETTINGS';
 if(!el('alarm').classList.contains('alert'))el('alarmText').textContent=data.wallet_status||'WALLET NOT VERIFIED'}
 function beep(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(500,audio.currentTime);o.frequency.linearRampToValueAtTime(1000,audio.currentTime+.5);g.gain.setValueAtTime(.001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.17,audio.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.6)}catch(e){el('alarmText').textContent='AUDIO ERROR: '+e.message}}
-function alarm(message){el('alarm').classList.add('alert');el('alarmText').textContent=message;beep();clearInterval(interval);interval=setInterval(beep,1000)}
-el('test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
+function alarm(message){el('alarm').classList.add('alert');el('live-alarm').classList.add('alert');el('alarmText').textContent=message;beep();clearInterval(interval);interval=setInterval(beep,1000)}
+el('live-test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');el('live-silence').onclick=()=>{clearInterval(interval);el('live-alarm').classList.remove('alert');el('alarm').classList.remove('alert')};el('test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
 el('silence').onclick=()=>{clearInterval(interval);el('alarm').classList.remove('alert');el('alarmText').textContent='ALARM SILENCED'};
 el('settings').onclick=()=>bridge&&bridge.openSettings();
 el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentElement.requestFullscreen();
