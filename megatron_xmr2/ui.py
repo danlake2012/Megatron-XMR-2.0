@@ -4,7 +4,7 @@ import os
 import sys
 import time
 from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont, QPainterPath, QFontMetrics, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont, QPainterPath, QFontMetrics, QKeySequence, QShortcut, QPixmap, QPolygonF
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget, QSizePolicy)
 from . import VERSION
@@ -82,6 +82,7 @@ class HoloCore(QWidget):
         self.expected=3
         self.phase=0
         self.samples=[]
+        self.coin_art=QPixmap(str(Path(__file__).resolve().parent.parent/"assets"/"coin-front.png"))
         self.tick=QTimer(self)
         self.tick.timeout.connect(self.animate)
         self.tick.start(55)
@@ -97,6 +98,12 @@ class HoloCore(QWidget):
         self.samples.append(rate)
         self.samples=self.samples[-100:]
         self.update()
+
+    @staticmethod
+    def coin_clip_path(radius):
+        path=QPainterPath()
+        path.addEllipse(QPointF(0,0),radius,radius)
+        return path
 
     def paintEvent(self,event):
         p=QPainter(self)
@@ -133,26 +140,72 @@ class HoloCore(QWidget):
             p.setPen(QPen(QColor(99,255,172,160-j*40),3))
             p.drawArc(int(-r*.88),int(-r*.88),int(r*1.76),int(r*1.76),int((25+j*115)*16),int(53*16))
         p.restore()
-        core=QRadialGradient(QPointF(cx,cy-r*.16),r*.65)
-        core.setColorAt(0,QColor(31,98,142,205))
-        core.setColorAt(.65,QColor(5,32,69,220))
-        core.setColorAt(1,QColor(3,10,26,245))
-        p.setBrush(core)
-        p.setPen(QPen(QColor("#53ddff"),2))
-        p.drawEllipse(QPointF(cx,cy),r*.66,r*.66)
-        # All center text is constrained to the inner disk and fitted by actual font metrics.
+        # Coin spins about its vertical axis. Artwork can be dropped into assets/coin-front.png;
+        # without it, render a native vector Monero emblem on the rotating coin.
+        coin_radius=r*.60
+        turn=self.phase*1.8
+        face_width=max(.055,abs(math.cos(turn)))
+        front=math.cos(turn)>=0
+        coin_glow=QColor("#5affae") if self.active==self.expected else QColor("#ffb45a")
+        p.save()
+        p.translate(cx,cy)
+        p.setPen(Qt.PenStyle.NoPen)
+        shadow=QRadialGradient(QPointF(0,0),coin_radius*1.65)
+        shadow.setColorAt(0,QColor(20,204,236,75))
+        shadow.setColorAt(1,QColor(0,0,0,0))
+        p.setBrush(shadow)
+        p.drawEllipse(QPointF(0,0),coin_radius*1.55,coin_radius*1.55)
+        p.scale(face_width,1)
+        # The side profile is drawn before the face for a metallic depth effect.
+        p.setBrush(QColor("#714a21"))
+        p.setPen(QPen(QColor("#f6be69"),3))
+        p.drawEllipse(QPointF(coin_radius*.09,0),coin_radius,coin_radius)
+        metal=QLinearGradient(-coin_radius,-coin_radius,coin_radius,coin_radius)
+        metal.setColorAt(0,QColor("#fff4c4"))
+        metal.setColorAt(.24,QColor("#d99a44"))
+        metal.setColorAt(.54,QColor("#744321"))
+        metal.setColorAt(.8,QColor("#efc17b"))
+        metal.setColorAt(1,QColor("#8a5129"))
+        p.setBrush(metal)
+        p.setPen(QPen(coin_glow,3))
+        p.drawEllipse(QPointF(0,0),coin_radius,coin_radius)
+        p.setBrush(QColor("#091a30"))
+        p.setPen(QPen(QColor("#f6d19a"),3))
+        p.drawEllipse(QPointF(0,0),coin_radius*.86,coin_radius*.86)
+        if front and not self.coin_art.isNull():
+            p.setClipPath(self.coin_clip_path(coin_radius*.84))
+            p.drawPixmap(QRectF(-coin_radius*.84,-coin_radius*.84,coin_radius*1.68,coin_radius*1.68),self.coin_art,self.coin_art.rect().toRectF())
+            p.setClipping(False)
+        else:
+            # Monero's M mark: orange upper field, white chevron, dark lower field.
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#f26822") if front else QColor("#bd8c49"))
+            p.drawPie(QRectF(-coin_radius*.78,-coin_radius*.78,coin_radius*1.56,coin_radius*1.56),0,180*16)
+            p.setBrush(QColor("#ffffff") if front else QColor("#e2c99b"))
+            shape=QPolygonF([QPointF(-coin_radius*.67,coin_radius*.30),
+                QPointF(-coin_radius*.67,-coin_radius*.22),
+                QPointF(-coin_radius*.32,-coin_radius*.22),
+                QPointF(0,coin_radius*.11),
+                QPointF(coin_radius*.32,-coin_radius*.22),
+                QPointF(coin_radius*.67,-coin_radius*.22),
+                QPointF(coin_radius*.67,coin_radius*.30),
+                QPointF(coin_radius*.30,coin_radius*.30),
+                QPointF(0,coin_radius*.59),
+                QPointF(-coin_radius*.30,coin_radius*.30)])
+            p.drawPolygon(shape)
+        p.restore()
+        # Keep the hashrate below the coin, never obscured by rotating artwork.
         def center_text(text, ypos, target_width, point_size, color, weight=QFont.Weight.Bold):
             font=QFont("DejaVu Sans",point_size,weight)
-            while font.pointSize()>10 and QFontMetrics(font).horizontalAdvance(text)>target_width:
+            while font.pointSize()>9 and QFontMetrics(font).horizontalAdvance(text)>target_width:
                 font.setPointSize(font.pointSize()-1)
-                p.setFont(font)
             p.setFont(font)
             p.setPen(QColor(color))
-            rect=QRectF(cx-target_width/2,ypos,target_width,point_size*2.2)
+            rect=QRectF(cx-target_width/2,ypos,target_width,point_size*1.8)
             p.drawText(rect,Qt.AlignmentFlag.AlignHCenter|Qt.AlignmentFlag.AlignVCenter,text)
-        center_text("TOTAL FARM HASHRATE",cy-r*.37,r*1.05,10,"#8cecff")
-        center_text(f"{self.rate/1000:,.2f} KH/s",cy-r*.18,r*1.13,max(17,min(31,int(r*.16))),"#78ffb0",QFont.Weight.Black)
-        center_text(f"{self.active}/{self.expected} VERIFIED MINERS",cy+r*.15,r*1.03,10,"#d1faff")
+        center_text("TOTAL FARM HASHRATE",h*.82,w*.75,10,"#8cecff")
+        center_text(f"{self.rate/1000:,.2f} KH/s",h*.85,w*.78,25,"#78ffb0",QFont.Weight.Black)
+        center_text(f"{self.active}/{self.expected} VERIFIED MINERS",h*.93,w*.8,10,"#d1faff")
         if len(self.samples)>1:
             p.setPen(QPen(QColor(71,229,253,155),2))
             bottom=h-19
