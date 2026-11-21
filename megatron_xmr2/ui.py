@@ -14,6 +14,10 @@ from .block_alarm import check_rewards, new_block_rewards
 from .settings import SettingsDialog
 from PySide6.QtWidgets import QMessageBox
 import subprocess
+import wave
+import array
+from pathlib import Path
+from shutil import which
 
 GREEN="#62ff92"
 CYAN="#2ad9ff"
@@ -436,24 +440,80 @@ class CommandDeck(QMainWindow):
         if self.alarm_process is not None and self.alarm_process.poll() is None:
             self.alarm_process.terminate()
         self.alarm_process=None
+        if hasattr(self,"alarm_timer"):
+            self.alarm_timer.stop()
         self.alarm_label.setText("ALARM SILENCED")
+
+    @staticmethod
+    def siren_file():
+        folder=Path.home()/".local/share/megatron-xmr2"
+        folder.mkdir(parents=True,exist_ok=True)
+        target=folder/"block-siren.wav"
+        if target.exists() and target.stat().st_size>50000:
+            return target
+        sample_rate=16000
+        duration=4
+        samples=array.array("h")
+        phase=0.0
+        for index in range(sample_rate*duration):
+            t=index/sample_rate
+            frequency=460+390*(0.5-0.5*math.cos(2*math.pi*t/1.6))
+            phase+=2*math.pi*frequency/sample_rate
+            ramp=min(1.0,t/0.08,(duration-t)/0.12)
+            value=math.sin(phase)+0.24*math.sin(2*phase)
+            samples.append(int(17000*max(0,ramp)*value))
+        with wave.open(str(target),"wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(sample_rate)
+            audio.writeframes(samples.tobytes())
+        return target
+
+    def alarm_audio_cycle(self):
+        if not self.alarm_active:
+            return
+        if self.alarm_process is not None and self.alarm_process.poll() is None:
+            return
+        try:
+            sound=self.siren_file()
+            if which("paplay"):
+                command=["paplay",str(sound)]
+            elif which("aplay"):
+                command=["aplay","-q",str(sound)]
+            elif which("ffplay"):
+                command=["ffplay","-nodisp","-autoexit","-loglevel","error",str(sound)]
+            else:
+                self.alarm_label.setText(self.alarm_message+" | AUDIO UNAVAILABLE: install pulseaudio-utils or alsa-utils")
+                self.alarm_timer.stop()
+                return
+            self.alarm_process=subprocess.Popen(command,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+            QTimer.singleShot(650,self.verify_alarm_audio)
+        except (OSError,ValueError) as exc:
+            self.alarm_label.setText(self.alarm_message+" | AUDIO ERROR: "+str(exc)[:100])
+            self.alarm_timer.stop()
+
+    def verify_alarm_audio(self):
+        if not self.alarm_active or self.alarm_process is None:
+            return
+        result=self.alarm_process.poll()
+        if result is not None and result!=0:
+            detail=(self.alarm_process.stderr.read().decode(errors="replace") if self.alarm_process.stderr else "").strip()
+            self.alarm_label.setText(self.alarm_message+" | AUDIO FAILED: "+(detail[:100] or str(result)))
+            self.alarm_timer.stop()
 
     def play_alarm(self,message):
         self.silence_alarm()
         self.alarm_active=True
         self.alarm_message=message
-        self.alarm_label.setText(message)
+        self.alarm_label.setText(message+" • SIREN ACTIVE")
         self.alarm_label.setStyleSheet("color:#ffae58;font-weight:900;")
-        # Linux desktop sound; nonblocking, with a visual fallback.
-        try:
-            from shutil import which
-            sound="/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
-            if which("paplay") and os.path.isfile(sound):
-                self.alarm_process=subprocess.Popen(["paplay",sound],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            elif which("canberra-gtk-play"):
-                self.alarm_process=subprocess.Popen(["canberra-gtk-play","-i","alarm-clock-elapsed"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        except OSError:
-            pass
+        if not hasattr(self,"alarm_timer"):
+            self.alarm_timer=QTimer(self)
+            self.alarm_timer.setInterval(4200)
+            self.alarm_timer.timeout.connect(self.alarm_audio_cycle)
+        self.alarm_audio_cycle()
+        if self.alarm_active and not self.alarm_timer.isActive():
+            self.alarm_timer.start()
 
     def open_settings(self):
         dialog=SettingsDialog(self.config,self)
@@ -531,8 +591,8 @@ class CommandDeck(QMainWindow):
                     self.play_alarm(f"BLOCK REWARD CONFIRMED • {amount:.12f} XMR")
             except (OSError,ValueError) as exc:
                 self.alarm_label.setText("ALARM STATE ERROR: "+str(exc)[:80])
-        if self.alarm_active:
-            self.alarm_label.setText(self.alarm_message)
+        if self.alarm_active and not self.alarm_label.text().startswith(self.alarm_message+" | AUDIO"):
+            self.alarm_label.setText(self.alarm_message+" • SIREN ACTIVE")
 
     def render(self,readings,node):
         self.last_readings=readings
