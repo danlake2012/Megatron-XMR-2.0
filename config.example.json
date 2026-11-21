@@ -11,5 +11,10 @@
       "user": "dan"
     }
   ],
-  "poll_seconds": 10
+  "poll_seconds": 10,
+  "wallet_rpc": {
+    "address": "",
+    "username": "",
+    "password": ""
+  }
 }
