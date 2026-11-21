@@ -59,13 +59,107 @@ class Space(QWidget):
             p.drawEllipse(QPointF(x,y),max(1,r.width()*(.25+j*.07)),max(1,r.height()*(.20+j*.07)))
 
 
+
+class HoloCore(QWidget):
+    """Animated centerpiece, drawn with Qt rather than a static image."""
+    def __init__(self):
+        super().__init__()
+        self.setMinimumSize(360, 300)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.rate=0.0
+        self.active=0
+        self.expected=3
+        self.phase=0
+        self.samples=[]
+        self.tick=QTimer(self)
+        self.tick.timeout.connect(self.animate)
+        self.tick.start(55)
+
+    def animate(self):
+        self.phase=(self.phase+0.011)%(math.pi*2)
+        self.update()
+
+    def ingest(self, rate, active, expected):
+        self.rate=rate
+        self.active=active
+        self.expected=expected
+        self.samples.append(rate)
+        self.samples=self.samples[-100:]
+        self.update()
+
+    def paintEvent(self,event):
+        p=QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w,h=self.width(),self.height()
+        cx,cy=w*.5,h*.49
+        r=min(w*.31,h*.39)
+        p.setPen(Qt.PenStyle.NoPen)
+        bloom=QRadialGradient(QPointF(cx,cy),r*1.9)
+        bloom.setColorAt(0,QColor(13,156,213,80))
+        bloom.setColorAt(.55,QColor(16,81,165,32))
+        bloom.setColorAt(1,QColor(0,0,0,0))
+        p.setBrush(bloom)
+        p.drawEllipse(QPointF(cx,cy),r*1.9,r*1.9)
+        for j in range(4):
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(29,205,246,150-j*29),2 if j==0 else 1))
+            p.drawEllipse(QPointF(cx,cy),r*(.70+j*.14),r*(.70+j*.14)*.72)
+        p.save()
+        p.translate(cx,cy)
+        p.rotate(self.phase*180/math.pi*9)
+        for j in range(72):
+            a=2*math.pi*j/72
+            outer=r*1.10
+            inner=r*(1.01 if j%6 else .94)
+            p.setPen(QPen(QColor(55,225,250,170 if j%6==0 else 58),2 if j%6==0 else 1))
+            p.drawLine(QPointF(math.cos(a)*inner,math.sin(a)*inner*.72),QPointF(math.cos(a)*outer,math.sin(a)*outer*.72))
+        p.restore()
+        p.save()
+        p.translate(cx,cy)
+        p.rotate(-self.phase*180/math.pi*14)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for j in range(3):
+            p.setPen(QPen(QColor(99,255,172,160-j*40),3))
+            p.drawArc(int(-r*.88),int(-r*.88),int(r*1.76),int(r*1.76),int((25+j*115)*16),int(53*16))
+        p.restore()
+        core=QRadialGradient(QPointF(cx,cy-r*.16),r*.65)
+        core.setColorAt(0,QColor(31,98,142,205))
+        core.setColorAt(.65,QColor(5,32,69,220))
+        core.setColorAt(1,QColor(3,10,26,245))
+        p.setBrush(core)
+        p.setPen(QPen(QColor("#53ddff"),2))
+        p.drawEllipse(QPointF(cx,cy),r*.66,r*.66)
+        p.setPen(QColor("#8cecff"))
+        f=QFont("DejaVu Sans",10,QFont.Weight.Bold)
+        p.setFont(f)
+        p.drawText(int(cx-r*.6),int(cy-r*.34),int(r*1.2),25,Qt.AlignmentFlag.AlignCenter,"TOTAL FARM HASHRATE")
+        p.setPen(QColor("#78ffb0"))
+        f.setPointSize(max(17,min(35,int(r*.20))))
+        f.setWeight(QFont.Weight.Black)
+        p.setFont(f)
+        p.drawText(int(cx-r*.65),int(cy-r*.13),int(r*1.3),int(r*.45),Qt.AlignmentFlag.AlignCenter,f"{self.rate/1000:,.2f} KH/s")
+        p.setPen(QColor("#d1faff"))
+        f.setPointSize(10)
+        f.setWeight(QFont.Weight.DemiBold)
+        p.setFont(f)
+        p.drawText(int(cx-r*.6),int(cy+r*.26),int(r*1.2),26,Qt.AlignmentFlag.AlignCenter,f"{self.active}/{self.expected} VERIFIED MINERS")
+        if len(self.samples)>1:
+            p.setPen(QPen(QColor(71,229,253,155),2))
+            bottom=h-19
+            span=max(1,max(self.samples)-min(self.samples))
+            lo=min(self.samples)
+            points=[QPointF(15+i*(w-30)/max(1,len(self.samples)-1),bottom-26*(v-lo)/span) for i,v in enumerate(self.samples)]
+            for a,b in zip(points,points[1:]):
+                p.drawLine(a,b)
+        p.end()
+
 class Glass(QFrame):
     def __init__(self, accent=CYAN):
         super().__init__()
         self.setObjectName("glass")
-        self.setStyleSheet(f"QFrame#glass {{background:rgba(4,13,28,224);border:1px solid {accent};border-radius:15px;}}")
+        self.setStyleSheet(f"QFrame#glass {{background:rgba(3,13,31,195);border:1px solid {accent};border-radius:18px;}}")
         self.body=QVBoxLayout(self)
-        self.body.setContentsMargins(18,13,18,13)
+        self.body.setContentsMargins(17,12,17,12)
         self.body.setSpacing(8)
 
 
@@ -114,7 +208,7 @@ class CommandDeck(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("MEGATRON XMR 2.0 • COMMAND DECK")
-        self.resize(1450,850)
+        self.resize(1510,890)
         self.config=read_config()
         self.pool=QThreadPool.globalInstance()
         self.pending=False
@@ -128,7 +222,7 @@ class CommandDeck(QMainWindow):
         back=Space()
         self.setCentralWidget(back)
         base=QVBoxLayout(back)
-        base.setContentsMargins(22,16,22,16)
+        base.setContentsMargins(26,20,26,20)
         base.setSpacing(13)
 
         top=QHBoxLayout()
@@ -157,29 +251,23 @@ class CommandDeck(QMainWindow):
         top.addWidget(self.restart_button)
         base.addLayout(top)
 
-        upper=QHBoxLayout()
+
+        # Bridge instrumentation: compact side telemetry and a dominant animated core.
+        bridge=QHBoxLayout()
+        bridge.setSpacing(13)
+        left=QVBoxLayout()
+        left.setSpacing(12)
         farm=Glass(CYAN)
-        farm.body.addWidget(self.small_label("FARM STATUS"))
+        farm.body.addWidget(self.small_label("FARM LINK  /  OPERATIONS"))
         self.status=QLabel("CONNECTING…")
         self.status.setObjectName("heroMini")
         farm.body.addWidget(self.status)
         self.node=QLabel("MONERO NODE • CHECKING")
         self.node.setObjectName("muted")
         farm.body.addWidget(self.node)
-        upper.addWidget(farm,2)
-        total=Glass(GREEN)
-        total.body.addWidget(self.small_label("COMBINED LIVE HASHRATE"))
-        self.combined=QLabel("— H/s")
-        self.combined.setObjectName("heroRate")
-        self.combined.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        total.body.addWidget(self.combined)
-        self.online=QLabel("AWAITING VERIFIED MEASUREMENTS")
-        self.online.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.online.setObjectName("muted")
-        total.body.addWidget(self.online)
-        upper.addWidget(total,4)
+        left.addWidget(farm)
         network=Glass(ORANGE)
-        network.body.addWidget(self.small_label("MONERO NETWORK"))
+        network.body.addWidget(self.small_label("BLOCKCHAIN TELEMETRY"))
         self.height=QLabel("Block height: —")
         self.difficulty=QLabel("Difficulty: —")
         network.body.addWidget(self.height)
@@ -187,43 +275,59 @@ class CommandDeck(QMainWindow):
         self.odds=QLabel("Daily chance: —")
         self.odds.setObjectName("muted")
         network.body.addWidget(self.odds)
-        upper.addWidget(network,2)
-        base.addLayout(upper)
+        left.addWidget(network)
+        left.addStretch()
+        bridge.addLayout(left,2)
 
-        machines=QHBoxLayout()
+        centerpiece=Glass(CYAN)
+        centerpiece.body.addWidget(self.small_label("◈  QUANTUM FARM ARRAY   /   LIVE TELEMETRY"))
+        self.core=HoloCore()
+        centerpiece.body.addWidget(self.core,1)
+        self.combined=QLabel("— H/s")
+        self.combined.hide()
+        self.online=QLabel("AWAITING VERIFIED MEASUREMENTS")
+        self.online.setObjectName("muted")
+        self.online.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        centerpiece.body.addWidget(self.online)
+        bridge.addWidget(centerpiece,5)
+
+        right=QVBoxLayout()
+        right.setSpacing(9)
         self.cards=[]
-        for i,name in enumerate(["MEGATRON"]+[w["name"] for w in self.config["workers"]]):
+        for name in ["MEGATRON"]+[w["name"] for w in self.config["workers"]]:
             m=Machine(name)
             self.cards.append(m)
-            machines.addWidget(m,1)
-        base.addLayout(machines)
+            right.addWidget(m)
+        right.addStretch()
+        bridge.addLayout(right,3)
+        base.addLayout(bridge,1)
 
-        lower=QHBoxLayout()
-        chart=Glass(CYAN)
-        chart.body.addWidget(self.small_label("LIVE FARM ACTIVITY"))
+        bottom=QHBoxLayout()
+        bottom.setSpacing(13)
+        activity=Glass(CYAN)
+        activity.body.addWidget(self.small_label("◈  LIVE FARM ACTIVITY  /  OBSERVED SIGNAL"))
         self.activity=QLabel("Awaiting fresh readings…")
         self.activity.setObjectName("activity")
         self.activity.setWordWrap(True)
-        chart.body.addWidget(self.activity)
-        lower.addWidget(chart,3)
+        activity.body.addWidget(self.activity)
+        bottom.addWidget(activity,5)
         control=Glass(ORANGE)
-        control.body.addWidget(self.small_label("MINING COMMAND"))
+        control.body.addWidget(self.small_label("COMMAND INTERFACE"))
         self.recover=QPushButton("▶ START / RECOVER FARM")
         self.recover.setObjectName("recover")
         self.recover.setEnabled(False)
-        self.recover.setToolTip("Read-only alpha: old app still manages running miners")
+        self.recover.setToolTip("Read-only alpha: original app manages miners")
         control.body.addWidget(self.recover)
         self.stop=QPushButton("■ STOP ALL MINERS")
         self.stop.setObjectName("stop")
         self.stop.setEnabled(False)
-        self.stop.setToolTip("Read-only alpha: farm stop not verified yet")
+        self.stop.setToolTip("Read-only alpha: controls pending verification")
         control.body.addWidget(self.stop)
-        note=QLabel("READ-ONLY PREVIEW • FARM CONTROLS LOCKED\nExisting 0.9.x miners are unaffected.")
+        note=QLabel("READ-ONLY PREVIEW  •  CONTROLS LOCKED")
         note.setObjectName("muted")
-        note.setWordWrap(True)
         control.body.addWidget(note)
-        lower.addWidget(control,2)
-        base.addLayout(lower)
+        bottom.addWidget(control,2)
+        base.addLayout(bottom)
         self.foot=QLabel(f"MEGATRON XMR {VERSION}  •  LOCAL MODE  •  DATA FROM XMRIG API & MONEROD  •  ORIGINAL APP UNTOUCHED")
         self.foot.setObjectName("muted")
         base.addWidget(self.foot)
@@ -231,14 +335,14 @@ class CommandDeck(QMainWindow):
 
         self.setStyleSheet("""
             QWidget {color:#e8f5ff;font-family:'DejaVu Sans';font-size:13px;}
-            QLabel#heading {font-size:32px;font-weight:900;color:#ffae58;}
+            QLabel#heading {font-size:29px;font-weight:900;color:#ffae58;}
             QLabel#subheading {font-size:12px;color:#35d9ff;letter-spacing:2px;}
             QLabel#machineName {font-size:18px;font-weight:800;color:#eaf8ff;}
-            QLabel#workerRate {font-size:28px;font-weight:800;color:#62ff92;}
+            QLabel#workerRate {font-size:23px;font-weight:800;color:#62ff92;}
             QLabel#heroRate {font-size:55px;font-weight:900;color:#62ff92;}
             QLabel#heroMini {font-size:24px;font-weight:800;color:#62ff92;}
             QLabel#muted {color:#9db8c8;}
-            QLabel#activity {font-size:16px;color:#7effb5;}
+            QLabel#activity {font-size:14px;color:#7effb5;}
             QPushButton {background:rgba(14,33,58,240);color:#43deff;border:1px solid #219ad1;border-radius:9px;padding:11px;font-weight:bold;}
             QPushButton:hover:enabled {background:#145475;color:white;}
             QPushButton:disabled {color:#76818b;background:rgba(19,27,40,150);border:1px solid #414e60;}
@@ -292,6 +396,7 @@ class CommandDeck(QMainWindow):
         count=len(active)
         expected=1+len(self.config["workers"])
         self.combined.setText(f"{total:,.1f} H/s" if active else "— H/s")
+        self.core.ingest(total,count,expected)
         self.online.setText(f"{count}/{expected} VERIFIED HASHING" if count == expected else f"{count}/{expected} VERIFIED • PARTIAL/UNAVAILABLE")
         self.status.setText(f"{count}/{expected} LIVE MINERS")
         self.status.setStyleSheet("color:#62ff92" if count==expected else "color:#ffae58")
