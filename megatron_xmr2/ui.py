@@ -206,7 +206,9 @@ class Machine(Glass):
 class CommandDeck(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("MEGATRON XMR 2.0 • COMMAND DECK")\n        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)\n        self._drag_origin=None
+        self.setWindowTitle("MEGATRON XMR 2.0 • COMMAND DECK")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self._drag_origin=None
         self.resize(1510,890)
         self.config=read_config()
         self.pool=QThreadPool.globalInstance()
@@ -318,7 +320,8 @@ class CommandDeck(QMainWindow):
         activity.body.addWidget(self.small_label("◈  LIVE FARM ACTIVITY  /  OBSERVED SIGNAL"))
         self.activity=QLabel("Awaiting fresh readings…")
         self.activity.setObjectName("activity")
-        self.activity.setWordWrap(True)\n        self.activity.setMinimumHeight(84)
+        self.activity.setWordWrap(True)
+        self.activity.setMinimumHeight(84)
         activity.body.addWidget(self.activity)
         bottom.addWidget(activity,5)
         control=Glass(ORANGE)
@@ -356,7 +359,8 @@ class CommandDeck(QMainWindow):
             QPushButton {background:rgba(14,33,58,240);color:#43deff;border:1px solid #219ad1;border-radius:9px;padding:11px;font-weight:bold;}
             QPushButton:hover:enabled {background:#145475;color:white;}
             QPushButton:disabled {color:#76818b;background:rgba(19,27,40,150);border:1px solid #414e60;}
-            QPushButton#windowControl {min-width:22px;max-width:26px;padding:5px;border-color:#1c6687;color:#b4d8e9;}\n            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
+            QPushButton#windowControl {min-width:22px;max-width:26px;padding:5px;border-color:#1c6687;color:#b4d8e9;}
+            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
             QPushButton#recover:enabled {background:#075425;color:#98ffad;border:2px solid #37fc75;}
             QPushButton#stop:enabled {background:#761b2a;color:white;border:2px solid #ff4a6b;}
         """)
