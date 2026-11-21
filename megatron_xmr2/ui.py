@@ -614,9 +614,9 @@ class CommandDeck(QMainWindow):
         difficulty=node.get("difficulty")
         self.difficulty.setText(f"Difficulty: {difficulty:,.0f}" if isinstance(difficulty,(float,int)) else "Difficulty: unavailable")
         daily=-math.expm1(-total*86400/difficulty)*100 if total>0 and isinstance(difficulty,(int,float)) and difficulty>0 else None
-        self.odds.setText(f"24-hour chance: {daily:.5f}%" if daily is not None else "24-hour chance: unavailable")
+        self.odds.setText(f"24-hour chance: 1 in {math.ceil(1/(daily/100)):,}" if daily is not None and daily>0 else "24-hour chance: unavailable")
         weekly=-math.expm1(-total*604800/difficulty)*100 if total>0 and isinstance(difficulty,(int,float)) and difficulty>0 else None
-        self.odds_week.setText(f"7-day chance: {weekly:.5f}%" if weekly is not None else "7-day chance: unavailable")
+        self.odds_week.setText(f"7-day chance: 1 in {math.ceil(1/(weekly/100)):,}" if weekly is not None and weekly>0 else "7-day chance: unavailable")
         power=self.config.get("electricity") or {}
         watts=float(power.get("farm_watts",0) or 0)
         rate=float(power.get("rate_usd_kwh",0.1174))
