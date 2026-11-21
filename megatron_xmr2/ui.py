@@ -119,6 +119,7 @@ class CommandDeck(QMainWindow):
         self.pool=QThreadPool.globalInstance()
         self.pending=False
         self.updating=False
+        self._active_job=None
         self.update_worker=None
         self.update_state="checking"
         self.last_readings=[]
@@ -265,18 +266,21 @@ class CommandDeck(QMainWindow):
             return
         self.pending=True
         task=CollectJob(self.config["workers"])
+        self._active_job=task
         task.signals.done.connect(self.received)
         task.signals.failed.connect(self.failed)
         self.pool.start(task)
 
     def failed(self,error):
         self.pending=False
+        self._active_job=None
         self.status.setText("TELEMETRY ERROR")
         self.activity.setText(error)
         self.render([],{})
 
     def received(self,readings,node):
         self.pending=False
+        self._active_job=None
         self.render(readings,node)
 
     def render(self,readings,node):
@@ -326,7 +330,7 @@ class CommandDeck(QMainWindow):
             self.update_worker=None
 
     def restart_update(self):
-        if self.update_state!="ready" or self.pending or self.update_worker is not None:
+        if self.update_state!="ready" or self.update_worker is not None:
             self.update_label.setText("RESTART WAITING • ACTIVE TELEMETRY")
             return
         # Reuse the exact Python interpreter and app entry-point, so the new Git code is loaded.
