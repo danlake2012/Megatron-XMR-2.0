@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MEGATRON XMR 2.0</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#020914;color:#d9f9ff;font-family:Arial,sans-serif;overflow:hidden}
+#deck{position:absolute;width:1920px;height:1080px;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--scale,1));transform-origin:center;background:radial-gradient(ellipse at 50% 55%,#0b4260 0%,#061b36 38%,#010612 80%);overflow:hidden}
+#deck:before{content:'';position:absolute;inset:0;background-image:url('../assets/command-deck-background.png');background-size:cover;opacity:.86;pointer-events:none}
+#deck:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 100px #000c;pointer-events:none}
+h1{position:absolute;top:35px;left:100px;margin:0;font-size:51px;letter-spacing:8px;color:#c9e8f5;text-shadow:0 0 19px #10bfff}
+.sub{position:absolute;top:103px;left:104px;color:#fbb668;letter-spacing:5px;font-size:17px}
+.bar{position:absolute;top:160px;left:75px;right:75px;height:5px;background:linear-gradient(90deg,#ff8d36,#0df7e9,#ff8d36);box-shadow:0 0 20px #0ff}
+.glass{position:absolute;background:linear-gradient(155deg,#071e31ed,#020915ed);border:2px solid #17c8f3;box-shadow:0 0 22px #06c8ff77,inset 0 0 26px #009cff33;border-radius:15px;text-align:center}
+.hash{left:610px;top:194px;width:700px;height:165px;border-color:#19ff7b}
+.hash .big{font-size:76px;font-weight:900;color:#72ff92;text-shadow:0 0 19px #00ff55;margin-top:12px}
+.hash .small{font-size:22px;color:#c7ffe4}
+.worker{top:420px;width:500px;height:370px;padding:24px}
+.w1{left:55px}.w2{left:710px}.w3{left:1365px}
+.worker h2{font-size:26px;color:#f6a45a;letter-spacing:3px;margin:10px}
+.worker .symbol{font-size:115px;color:#42d7fc;text-shadow:0 0 40px #0af;margin:24px 0}
+.worker .rate{font-size:42px;font-weight:900;color:#69ff88;text-shadow:0 0 15px #0f5}
+.worker .status{font-size:19px;color:#b8d7ed;margin-top:10px}
+.coin-wrap{position:absolute;left:826px;top:760px;width:270px;height:210px;display:grid;place-items:center;perspective:900px}
+.coin{width:190px;height:190px;border-radius:50%;transform-style:preserve-3d;animation:spin 7s linear infinite;background:radial-gradient(circle at 28% 24%,#fff2b3,#ef9634 40%,#8b3c13 80%,#ffce6a);border:12px ridge #f6b24d;box-shadow:0 0 28px #ff8b20,0 0 65px #ff7d0066;display:grid;place-items:center}
+.coin span{font-size:115px;font-weight:900;color:#fff;text-shadow:4px 4px #5b2309}
+@keyframes spin{to{transform:rotateY(360deg)}}
+.orbit{position:absolute;left:752px;top:932px;width:420px;height:60px;border:6px solid #19d9ff;border-radius:50%;box-shadow:0 0 25px #00d5ff}
+.toolbar{position:absolute;right:70px;top:35px;display:flex;gap:10px;z-index:4}
+button{background:#0b2b40dd;color:#c6f8ff;border:1px solid #35dcff;border-radius:8px;padding:12px 18px;font-size:18px;cursor:pointer;box-shadow:0 0 12px #16cfff44}
+button:hover{background:#185574}
+.footer{position:absolute;bottom:32px;left:55px;right:55px;display:flex;justify-content:space-between;align-items:center;font-size:19px;z-index:3}
+#odds{background:#071b2ad9;border:1px solid #28e4ff;padding:12px;border-radius:8px;color:#86ffa8}
+#alarmText{color:#ffc379;margin-left:12px}
+#alarm.alert{animation:pulse .5s infinite alternate}@keyframes pulse{to{filter:brightness(2)}}
+#state{position:absolute;top:367px;left:710px;width:500px;text-align:center;font-size:17px;color:#9cc8da}
+#power{position:absolute;top:831px;left:55px;color:#9de7ff;font-size:20px}
+</style></head><body>
+<main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
+<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
+<section class="glass hash"><div class="big" id="total">CONNECTING…</div><div class="small" id="online">WAITING FOR VERIFIED TELEMETRY</div></section>
+<div id="state">CONNECTING TO LOCAL PYTHON BRIDGE</div>
+<section class="glass worker w1"><h2 id="name0">MEGATRON</h2><div class="symbol">⌘</div><div class="rate" id="rate0">— H/s</div><div class="status" id="status0">CHECKING</div></section>
+<section class="glass worker w2"><h2 id="name1">DELL 5400</h2><div class="symbol">▣</div><div class="rate" id="rate1">— H/s</div><div class="status" id="status1">CHECKING</div></section>
+<section class="glass worker w3"><h2 id="name2">DELL 5420</h2><div class="symbol">▣</div><div class="rate" id="rate2">— H/s</div><div class="status" id="status2">CHECKING</div></section>
+<div class="coin-wrap"><div class="coin"><span>M</span></div></div><div class="orbit"></div>
+<div id="power">ELECTRICITY • SET FARM WATTS IN SETTINGS</div>
+<footer class="footer"><div id="alarm"><button id="test">🔊 TEST ALARM</button><button id="silence">SILENCE</button><span id="alarmText">BLOCK ALARM • WALLET NOT VERIFIED</span></div><div id="odds">24H: — &nbsp; | &nbsp; 7D: —</div></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=null;
+function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
+function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
+function update(data){if(data.error){el('state').textContent='TELEMETRY ERROR: '+data.error;return}
+el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
+el('state').textContent='NODE '+(data.synced?'SYNCED':'NOT VERIFIED')+' • BLOCK '+(data.height||'—')+' • DIFFICULTY '+(data.difficulty?Number(data.difficulty).toLocaleString():'—');
+(data.workers||[]).slice(0,3).forEach((w,i)=>{el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
+el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocaleString():'—')+'  |  7D: '+(data.odds7?'1 in '+Number(data.odds7).toLocaleString():'—');
+const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
+el('power').textContent=w>0?'ELECTRICITY • '+w.toLocaleString()+' W • $'+(w*p*24/1000).toFixed(2)+'/DAY (EST.)':'ELECTRICITY • SET FARM WATTS IN SETTINGS';
+if(!el('alarm').classList.contains('alert'))el('alarmText').textContent=data.wallet_status||'WALLET NOT VERIFIED'}
+function beep(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(500,audio.currentTime);o.frequency.linearRampToValueAtTime(1000,audio.currentTime+.5);g.gain.setValueAtTime(.001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.17,audio.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.6)}catch(e){el('alarmText').textContent='AUDIO ERROR: '+e.message}}
+function alarm(message){el('alarm').classList.add('alert');el('alarmText').textContent=message;beep();clearInterval(interval);interval=setInterval(beep,1000)}
+el('test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
+el('silence').onclick=()=>{clearInterval(interval);el('alarm').classList.remove('alert');el('alarmText').textContent='ALARM SILENCED'};
+el('settings').onclick=()=>bridge&&bridge.openSettings();
+el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentElement.requestFullscreen();
+el('minimize').onclick=()=>bridge&&bridge.minimize();
+el('close').onclick=()=>bridge&&bridge.closeApp();
+document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();if(bridge)bridge.toggleFullscreen();else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}});
+if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.alarm.connect(alarm);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
+else el('state').textContent='BROWSER PREVIEW ONLY • LAUNCH WITH PYTHON WEBENGINE FOR LIVE DATA';
+</script></body></html>
