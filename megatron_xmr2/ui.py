@@ -4,7 +4,7 @@ import os
 import sys
 import time
 from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont, QPainterPath, QFontMetrics
+from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient, QFont, QPainterPath, QFontMetrics, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget, QSizePolicy)
 from . import VERSION
@@ -250,6 +250,25 @@ class CommandDeck(QMainWindow):
         self.restart_button.setEnabled(False)
         self.restart_button.clicked.connect(self.restart_update)
         top.addWidget(self.restart_button)
+        self.minimize_button=QPushButton("—")
+        self.minimize_button.setObjectName("windowControl")
+        self.minimize_button.setToolTip("Minimize window")
+        self.minimize_button.clicked.connect(self.showMinimized)
+        top.addWidget(self.minimize_button)
+        self.fullscreen_button=QPushButton("⛶")
+        self.fullscreen_button.setObjectName("windowControl")
+        self.fullscreen_button.setToolTip("Full screen / Restore (F11)")
+        self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
+        top.addWidget(self.fullscreen_button)
+        self.close_button=QPushButton("×")
+        self.close_button.setObjectName("windowControl")
+        self.close_button.setToolTip("Close dashboard; miners continue running")
+        self.close_button.clicked.connect(self.close)
+        top.addWidget(self.close_button)
+        self.fullscreen_shortcut=QShortcut(QKeySequence("F11"),self)
+        self.fullscreen_shortcut.activated.connect(self.toggle_fullscreen)
+        self.escape_shortcut=QShortcut(QKeySequence("Escape"),self)
+        self.escape_shortcut.activated.connect(self.leave_fullscreen)
         base.addLayout(top)
 
 
@@ -360,7 +379,7 @@ class CommandDeck(QMainWindow):
             QPushButton:hover:enabled {background:#145475;color:white;}
             QPushButton:disabled {color:#76818b;background:rgba(19,27,40,150);border:1px solid #414e60;}
             QPushButton#windowControl {min-width:22px;max-width:26px;padding:5px;border-color:#1c6687;color:#b4d8e9;}
-            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
+            QPushButton#windowControl {min-width:28px;max-width:30px;padding:7px;border:1px solid #23658c;color:#c8eefa;}\n            QPushButton#smallButton {padding:5px;color:#87d9ee;border-color:#265775;}
             QPushButton#recover:enabled {background:#075425;color:#98ffad;border:2px solid #37fc75;}
             QPushButton#stop:enabled {background:#761b2a;color:white;border:2px solid #ff4a6b;}
         """)
@@ -372,6 +391,23 @@ class CommandDeck(QMainWindow):
         self.update_timer.timeout.connect(self.check_updates)
         self.update_timer.start(15000)
         QTimer.singleShot(1500,self.check_updates)
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
+
+    def leave_fullscreen(self):
+        if self.isFullScreen():
+            self.showNormal()
+
+    def mouseDoubleClickEvent(self,event):
+        if event.button()==Qt.MouseButton.LeftButton and event.position().y()<75:
+            self.toggle_fullscreen()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def mousePressEvent(self,event):
         if event.button()==Qt.MouseButton.LeftButton and event.position().y()<90:
