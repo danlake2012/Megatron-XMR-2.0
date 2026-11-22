@@ -22,9 +22,21 @@ INBOX = Path.home() / "Downloads" / "MEGATRON-Artwork"
 LOG = Path.home() / ".local" / "state" / "megatron-xmr2" / "artwork-watcher.log"
 
 
+def destination_name(filename: str) -> str | None:
+    """Accept exact asset names and explicit -clean replacement variants."""
+    if filename in ALLOWED:
+        return filename
+    stem, dot, extension = filename.rpartition(".")
+    if dot and stem.endswith("-clean"):
+        candidate = stem[:-6] + "." + extension
+        if candidate in ALLOWED:
+            return candidate
+    return None
+
+
 def scan(inbox: Path, seen: dict[str, tuple[int, int, int]], attempts: dict[str, float]) -> None:
     for path in inbox.iterdir():
-        if not path.is_file() or path.is_symlink() or path.name not in ALLOWED:
+        if not path.is_file() or path.is_symlink() or destination_name(path.name) is None:
             continue
         try:
             stat = path.stat()
@@ -41,7 +53,7 @@ def scan(inbox: Path, seen: dict[str, tuple[int, int, int]], attempts: dict[str,
         if seen[path.name][2] < 2 or time.time() < attempts.get(path.name, 0):
             continue
         try:
-            message = publish(path, path.name)
+            message = publish(path, destination_name(path.name))
             completed = inbox / "uploaded"
             completed.mkdir(exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
