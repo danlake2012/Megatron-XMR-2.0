@@ -104,6 +104,12 @@ button:hover{background:#185574}
 #cpu0{left:331px}#cpu1{left:940px}#cpu2{left:1534px}
 #history-chart{position:absolute;z-index:5;left:143px;top:805px;width:367px;height:113px;overflow:visible}
 #history-state{top:890px;font-size:14px;pointer-events:none}
+
+/* Machine portraits are independent assets layered over the clean art. */
+.machine-portrait{position:absolute;z-index:4;top:494px;width:220px;height:188px;object-fit:contain;object-position:center;filter:drop-shadow(0 0 11px #03caff99);pointer-events:none}
+#portrait0{left:110px}#portrait1{left:720px}#portrait2{left:1310px}
+#live-worker0{left:340px;width:245px}#live-worker1{left:950px;width:245px}#live-worker2{left:1550px;width:245px}
+#cpu0{left:338px}#cpu1{left:948px}#cpu2{left:1547px}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -115,6 +121,7 @@ button:hover{background:#185574}
 
 <div id="label-farm" class="panel-label">FARM STATUS</div><div id="label-total" class="panel-label">COMBINED HASHRATE</div><div id="label-network" class="panel-label">MONERO NETWORK</div>
 <div id="label-m0" class="panel-label">MEGATRON</div><div id="label-m1" class="panel-label">DELL 5400</div><div id="label-m2" class="panel-label">DELL 5420</div>
+<img id="portrait0" class="machine-portrait" src="../assets/megatron-rgb.webp" alt="MEGATRON RGB tower"><img id="portrait1" class="machine-portrait" src="../assets/dell-5400.webp" alt="Dell 5400 laptop"><img id="portrait2" class="machine-portrait" src="../assets/dell-5420.webp" alt="Dell 5420 laptop">
 <div id="cpu0" class="cpu-temp">CPU: —</div><div id="cpu1" class="cpu-temp">CPU: —</div><div id="cpu2" class="cpu-temp">CPU: —</div>
 <svg id="history-chart" viewBox="0 0 367 113" preserveAspectRatio="none" aria-label="24-hour observed farm hashrate">
 <defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24ff68" stop-opacity=".48"/><stop offset="1" stop-color="#24ff68" stop-opacity="0"/></linearGradient></defs>
