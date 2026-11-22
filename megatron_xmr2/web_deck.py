@@ -3,6 +3,7 @@ import json
 import math
 import os
 import subprocess
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -92,6 +93,10 @@ class WebCommandDeck(QMainWindow):
         self.repo=Path(__file__).resolve().parent.parent
         self.update_process=None
         self.update_ready=False
+        self.history_path=Path.home()/'.local/share/megatron-xmr2/hashrate-history.sqlite3'
+        self.history_path.parent.mkdir(parents=True,exist_ok=True)
+        with sqlite3.connect(self.history_path) as db:
+            db.execute('CREATE TABLE IF NOT EXISTS samples (ts INTEGER PRIMARY KEY, rate REAL NOT NULL, online INTEGER NOT NULL)')
         self.pending=False
         self.active_job=None
         self.pool=QThreadPool.globalInstance()
@@ -224,7 +229,16 @@ class WebCommandDeck(QMainWindow):
                 return None
             probability=-math.expm1(-total*seconds/difficulty)
             return math.ceil(1/probability) if probability>0 else None
-        payload={"total":total,"online":len(active),"expected":len(readings),
+        # Persist actual observed farm rates; no fabricated historical samples.
+        try:
+            with sqlite3.connect(self.history_path,timeout=2) as db:
+                db.execute("INSERT OR REPLACE INTO samples(ts,rate,online) VALUES(?,?,?)",(int(now)//60*60,total,len(active)))
+                db.execute("DELETE FROM samples WHERE ts < ?",(int(now)-31*86400,))
+                rows=db.execute("SELECT ts,rate,online FROM samples WHERE ts >= ? ORDER BY ts",(int(now)-86400,)).fetchall()
+            history=[{"ts":ts,"rate":rate} for ts,rate,online in rows if online>0]
+        except sqlite3.Error:
+            history=[]
+        payload={"history24":history,"total":total,"online":len(active),"expected":len(readings),
                  "difficulty":difficulty,"height":node.get("height"),
                  "synced":bool(node.get("synchronized")),
                  "odds24":odds(86400),"odds7":odds(604800),
