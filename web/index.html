@@ -132,6 +132,11 @@ button:hover{background:#185574}
 #live-total{top:273px!important}
 #live-online{top:350px!important;height:25px!important;font-size:19px!important}
 #live-network{top:259px!important;line-height:1.34!important}
+
+/* Graph is clipped to its dedicated lower-left art panel. */
+#history-chart{left:145px!important;top:825px!important;width:350px!important;height:125px!important;overflow:hidden!important}
+#history-scale{position:absolute;left:151px;top:818px;z-index:6;font-size:13px;color:#c7ffdd;text-shadow:0 1px 3px #001c12;pointer-events:none}
+#history-state{left:150px!important;top:955px!important;width:350px!important;font-size:12px!important}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -147,9 +152,9 @@ button:hover{background:#185574}
 <div id="cpu0" class="cpu-temp">CPU: —</div><div id="cpu1" class="cpu-temp">CPU: —</div><div id="cpu2" class="cpu-temp">CPU: —</div>
 <svg id="history-chart" viewBox="0 0 367 113" preserveAspectRatio="none" aria-label="24-hour observed farm hashrate">
 <defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24ff68" stop-opacity=".48"/><stop offset="1" stop-color="#24ff68" stop-opacity="0"/></linearGradient></defs>
-<path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg>
+<path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg><div id="history-scale"></div>
 <div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
-<div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h average: <strong>Collecting data</strong><br>7d average: <strong>Collecting data</strong><br>30d average: <strong>Collecting data</strong></div>
+<div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h avg H/s: <strong>Collecting data</strong><br>7d avg H/s: <strong>Collecting data</strong><br>30d avg H/s: <strong>Collecting data</strong></div>
 <div id="update-indicator">UPDATER • CONNECTING</div><div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
 <div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span></div>
 <div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br>Block time: ~2 min<br>Share: <b id="netshare">—</b></div>
@@ -166,26 +171,26 @@ const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=nul
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
 function drawHistory(rows){
- const now=Date.now()/1000, start24=now-86400;
+ const now=Date.now()/1000,start24=now-86400;
  const recent=(rows||[]).map(p=>({ts:Number(p.ts),rate:Number(p.rate)}))
   .filter(p=>Number.isFinite(p.ts)&&Number.isFinite(p.rate)&&p.rate>=0&&p.ts>=start24&&p.ts<=now+60)
   .sort((a,b)=>a.ts-b.ts);
- const lineEl=el('history-line'),areaEl=el('history-area'),state=el('history-state');
- if(recent.length<2){lineEl.setAttribute('d','');areaEl.setAttribute('d','');state.textContent=recent.length?'Recording history • 1 verified sample':'Waiting for verified hashrate samples…';return}
- // Show the entire observed span until a full day exists; never fabricate prior samples.
- const first=recent[0].ts,last=recent[recent.length-1].ts,span=Math.max(1,last-first);
- const coveredHours=(last-first)/3600;
- const axisStart=coveredHours>=23.9?start24:first;
- const axisEnd=coveredHours>=23.9?now:last;
+ const lineEl=el('history-line'),areaEl=el('history-area'),state=el('history-state'),scale=el('history-scale');
+ if(recent.length<2){lineEl.setAttribute('d','');areaEl.setAttribute('d','');scale.textContent='';state.textContent=recent.length?'Recording • 1 verified sample':'Waiting for verified samples…';return}
+ const first=recent[0].ts,last=recent[recent.length-1].ts;
+ const fullDay=last-first>=23.9*3600;
+ const axisStart=fullDay?start24:first,axisEnd=fullDay?now:last;
  const axisSpan=Math.max(1,axisEnd-axisStart);
- const max=Math.max(1,...recent.map(p=>p.rate))*1.12;
- const xy=recent.map(p=>[Math.max(0,Math.min(405,(p.ts-axisStart)/axisSpan*405)),116-p.rate/max*110]);
+ const peak=Math.max(1,...recent.map(p=>p.rate));
+ const max=peak*1.15;
+ const xy=recent.map(p=>[Math.max(0,Math.min(367,(p.ts-axisStart)/axisSpan*367)),106-p.rate/max*98]);
  const line=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
  lineEl.setAttribute('d',line);
- areaEl.setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',122 L'+xy[0][0].toFixed(1)+',122 Z');
- const duration=last-first;
- const label=duration<3600?Math.max(1,Math.round(duration/60))+'m':(duration/3600).toFixed(1)+'h';
- state.textContent=recent.length+' verified samples • '+label+' observed / 24h';
+ areaEl.setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',113 L'+xy[0][0].toFixed(1)+',113 Z');
+ const avg=recent.reduce((sum,p)=>sum+p.rate,0)/recent.length;
+ scale.textContent='AVG '+Math.round(avg).toLocaleString()+' H/s  |  PEAK '+Math.round(peak).toLocaleString()+' H/s';
+ const hours=(last-first)/3600;
+ state.textContent=recent.length+' verified samples • '+(hours<1?Math.max(1,Math.round(hours*60))+'m':hours.toFixed(1)+'h')+' of 24h';
 }
 function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
 drawHistory(data.history24);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
