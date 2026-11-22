@@ -70,6 +70,22 @@ button:hover{background:#185574}
 #update-indicator{position:absolute;right:32px;top:123px;z-index:9;background:#041321ed;color:#9feeff;border:1px solid #14bfe9;border-radius:5px;padding:5px 9px;font-size:15px;max-width:470px;text-align:right}
 .toolbar{transform:scale(.78)!important;right:14px!important;top:7px!important}
 .toolbar button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Clean-art cockpit: functional text lives in HTML, never in the background PNG. */
+.toolbar{top:112px!important;right:22px!important;transform:scale(.78)!important;transform-origin:top right;z-index:12}
+#update-indicator{top:171px;right:34px;font-size:13px}
+.panel-label{position:absolute;z-index:5;color:#eaf8ff;font-size:24px;font-weight:900;letter-spacing:1.5px;text-shadow:0 2px 8px #000,0 0 8px #03a9ff;pointer-events:none}
+#label-farm{left:108px;top:220px}#label-total{left:775px;top:215px}
+#label-network{left:1395px;top:220px}
+#label-m0{left:308px;top:460px}#label-m1{left:915px;top:460px}#label-m2{left:1510px;top:460px}
+#label-chart{left:106px;top:778px;font-size:21px}#label-summary{left:1410px;top:778px;font-size:21px}
+#live-farm{top:270px}#live-network{top:280px}
+#live-total{top:275px}#live-online{top:348px}
+.live-worker{top:515px}
+#history-state{position:absolute;left:92px;top:872px;width:425px;text-align:center;color:#b9dbe8;font-size:17px;z-index:5}
+#summary-state{position:absolute;left:1385px;top:854px;width:430px;text-align:center;color:#b9dbe8;font-size:18px;line-height:1.65;z-index:5}
+#summary-state strong{color:#8dffac}
+#live-controls{top:890px}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -79,6 +95,10 @@ button:hover{background:#185574}
 <section class="glass worker w2"><h2 id="name1">DELL 5400</h2><div class="symbol">▣</div><div class="rate" id="rate1">— H/s</div><div class="status" id="status1">CHECKING</div></section>
 <section class="glass worker w3"><h2 id="name2">DELL 5420</h2><div class="symbol">▣</div><div class="rate" id="rate2">— H/s</div><div class="status" id="status2">CHECKING</div></section>
 
+<div id="label-farm" class="panel-label">FARM STATUS</div><div id="label-total" class="panel-label">COMBINED HASHRATE</div><div id="label-network" class="panel-label">MONERO NETWORK</div>
+<div id="label-m0" class="panel-label">MEGATRON</div><div id="label-m1" class="panel-label">DELL 5400</div><div id="label-m2" class="panel-label">DELL 5420</div>
+<div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
+<div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h average: <strong>Collecting data</strong><br>7d average: <strong>Collecting data</strong><br>30d average: <strong>Collecting data</strong></div>
 <div id="update-indicator">UPDATER • CONNECTING</div><div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
 <div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span></div>
 <div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br>Block time: ~2 min<br>Share: <b id="netshare">—</b></div>
