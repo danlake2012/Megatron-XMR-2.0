@@ -203,8 +203,16 @@ function drawHistory(rows){
  const hours=(last-first)/3600;
  state.textContent=recent.length+' verified samples • '+(hours<1?Math.max(1,Math.round(hours*60))+'m':hours.toFixed(1)+'h')+' of 24h';
 }
+function renderSummary(summary){
+ const lines=[['24h','24h'],['7d','7d'],['30d','30d']].map(([key,label])=>{
+  const item=summary&&summary[key];
+  if(!item||item.avg==null||!item.samples)return label+' avg H/s: <strong>Collecting data</strong>';
+  return label+' avg H/s: <strong>'+Math.round(item.avg).toLocaleString()+'</strong> <span style="font-size:13px;color:#8fb5c5">('+item.coverage_pct+'% observed)</span>';
+ });
+ el('summary-state').innerHTML=lines.join('<br>');
+}
 function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
-drawHistory(data.history24);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
+drawHistory(data.history24);renderSummary(data.history_summary);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
 el('state').textContent='NODE '+(data.synced?'SYNCED':'NOT VERIFIED')+' • BLOCK '+(data.height||'—')+' • DIFFICULTY '+(data.difficulty?Number(data.difficulty).toLocaleString():'—');
 (data.workers||[]).slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('cpu'+i).textContent='CPU: '+(w.temp==null?'Unavailable':Number(w.temp).toFixed(1)+' °C');el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
 el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocaleString():'—')+'  |  7D: '+(data.odds7?'1 in '+Number(data.odds7).toLocaleString():'—');
