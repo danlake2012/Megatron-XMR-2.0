@@ -54,6 +54,19 @@ button:hover{background:#185574}
 #live-coin .coin span{font-size:78px}
 #live-status{position:absolute;top:361px;left:650px;width:600px;text-align:center;font-size:15px;color:#d5ffea;z-index:4}
 #live-controls{position:absolute;left:590px;top:860px;width:720px;text-align:center;color:#ffc38b;font-size:15px;z-index:4}
+
+/* Live-value restoration: opaque masks conceal numbers printed in reference art.
+   All positions are in the 1920x1080 deck coordinate system. */
+#live-total{top:248px;left:695px;width:525px;height:78px;display:flex;align-items:center;justify-content:center;font-size:70px;line-height:1;background:#00200b;border-radius:8px;box-shadow:0 0 16px 8px #00200b}
+#live-online{top:324px;left:760px;width:390px;height:43px;display:flex;align-items:center;justify-content:center;font-size:23px;background:#00200b;box-shadow:0 0 13px 7px #00200b;border-radius:6px}
+.live-worker{top:493px;height:65px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#00200b;box-shadow:0 0 12px 9px #00200b;border-radius:8px}
+#live-worker0{left:332px;width:270px}#live-worker1{left:941px;width:255px}#live-worker2{left:1535px;width:255px}
+#live-farm{top:252px;left:118px;width:220px;gap:13px;font-size:18px}
+#live-farm span{height:48px;display:flex;align-items:center;background:#00191c;box-shadow:0 0 9px 4px #00191c;padding:4px 6px;border-radius:5px}
+#live-network{top:274px;left:1394px;width:300px;min-height:125px;line-height:1.55;background:#00131c;box-shadow:0 0 13px 9px #00131c;border-radius:5px;font-size:18px}
+#live-status{display:none}
+#live-controls{top:870px;background:#03131b;padding:4px;border-radius:5px}
+#live-coin{display:none}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
