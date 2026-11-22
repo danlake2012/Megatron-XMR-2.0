@@ -97,6 +97,13 @@ button:hover{background:#185574}
 #live-farm span{ text-shadow:0 1px 5px #00161c,0 0 6px #008d55 }
 #live-network{ text-shadow:0 1px 5px #00121b,0 0 3px #00121b }
 #live-controls{background:rgba(1,17,24,.35)!important}
+
+/* Coin belongs to the artwork; no second CSS coin. */
+#live-coin,.coin-wrap,.orbit{display:none!important}
+.cpu-temp{position:absolute;z-index:5;top:580px;width:270px;text-align:center;font-size:21px;font-weight:700;color:#bcefff;text-shadow:0 0 7px #009de9}
+#cpu0{left:331px}#cpu1{left:940px}#cpu2{left:1534px}
+#history-chart{position:absolute;z-index:5;left:143px;top:805px;width:367px;height:113px;overflow:visible}
+#history-state{top:890px;font-size:14px;pointer-events:none}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -108,6 +115,10 @@ button:hover{background:#185574}
 
 <div id="label-farm" class="panel-label">FARM STATUS</div><div id="label-total" class="panel-label">COMBINED HASHRATE</div><div id="label-network" class="panel-label">MONERO NETWORK</div>
 <div id="label-m0" class="panel-label">MEGATRON</div><div id="label-m1" class="panel-label">DELL 5400</div><div id="label-m2" class="panel-label">DELL 5420</div>
+<div id="cpu0" class="cpu-temp">CPU: —</div><div id="cpu1" class="cpu-temp">CPU: —</div><div id="cpu2" class="cpu-temp">CPU: —</div>
+<svg id="history-chart" viewBox="0 0 367 113" preserveAspectRatio="none" aria-label="24-hour observed farm hashrate">
+<defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24ff68" stop-opacity=".48"/><stop offset="1" stop-color="#24ff68" stop-opacity="0"/></linearGradient></defs>
+<path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg>
 <div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
 <div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h average: <strong>Collecting data</strong><br>7d average: <strong>Collecting data</strong><br>30d average: <strong>Collecting data</strong></div>
 <div id="update-indicator">UPDATER • CONNECTING</div><div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
@@ -125,10 +136,21 @@ button:hover{background:#185574}
 const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=null;
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
+function drawHistory(rows){
+ const pts=(rows||[]).filter(p=>Number.isFinite(Number(p.ts))&&Number.isFinite(Number(p.rate))&&Number(p.rate)>=0);
+ const now=Date.now()/1000, start=now-86400, recent=pts.filter(p=>p.ts>=start&&p.ts<=now+60);
+ if(recent.length<2){el('history-line').setAttribute('d','');el('history-area').setAttribute('d','');el('history-state').textContent=recent.length?'Recording history • 1 sample':'Collecting verified history…';return}
+ const values=recent.map(p=>Number(p.rate)),max=Math.max(1,...values)*1.1;
+ const xy=recent.map(p=>[Math.max(0,Math.min(367,(p.ts-start)/86400*367)),107-Number(p.rate)/max*101]);
+ const line=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+ el('history-line').setAttribute('d',line);
+ el('history-area').setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',113 L'+xy[0][0].toFixed(1)+',113 Z');
+ el('history-state').textContent=recent.length+' recorded samples • 24h rolling';
+}
 function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
-el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
+drawHistory(data.history24);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
 el('state').textContent='NODE '+(data.synced?'SYNCED':'NOT VERIFIED')+' • BLOCK '+(data.height||'—')+' • DIFFICULTY '+(data.difficulty?Number(data.difficulty).toLocaleString():'—');
-(data.workers||[]).slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
+(data.workers||[]).slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('cpu'+i).textContent='CPU: '+(w.temp==null?'Unavailable':Number(w.temp).toFixed(1)+' °C');el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
 el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocaleString():'—')+'  |  7D: '+(data.odds7?'1 in '+Number(data.odds7).toLocaleString():'—');
 el('live-odds').textContent=el('odds').textContent;const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
 el('power').textContent=w>0?'ELECTRICITY • '+w.toLocaleString()+' W • $'+(w*p*24/1000).toFixed(2)+'/DAY (EST.)':'ELECTRICITY • SET FARM WATTS IN SETTINGS';
