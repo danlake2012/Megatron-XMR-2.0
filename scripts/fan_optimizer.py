@@ -5,6 +5,7 @@ Read-only sensor monitoring. Fan curves are adjusted manually in CoolerControl.
 No root permissions, hardware writes, or automatic fan overrides.
 """
 import csv
+import time
 import json
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ from tkinter import messagebox, ttk
 
 OUTPUT = Path.home() / ".local/share/megatron-xmr2/fan-optimizer"
 INTERVAL_MS = 2000
+TEST_SECONDS = 15 * 60
 
 def cpu_temperature():
     if not shutil.which("sensors"):
@@ -44,6 +46,9 @@ class Optimizer:
         self.root.geometry("560x345")
         self.recording = False
         self.samples = []
+        self.started_at = None
+        self.timer_text = tk.StringVar(value='15:00 remaining • 00:00 elapsed')
+        self.progress_value = tk.DoubleVar(value=0)
         self.label = tk.StringVar(value="Baseline • current airflow")
         self.temperature = tk.StringVar(value="CPU: waiting for sensors…")
         self.status = tk.StringVar(value="Ready • read-only monitoring")
@@ -52,6 +57,8 @@ class Optimizer:
         ttk.Label(frame, text="FAN OPTIMIZER", font=("Sans", 20, "bold")).pack(anchor="w")
         ttk.Label(frame, text="Compare identical RandomX workloads. Change one fan group at a time.").pack(anchor="w", pady=(4, 14))
         ttk.Label(frame, textvariable=self.temperature, font=("Sans", 17)).pack(anchor="w")
+        ttk.Label(frame, textvariable=self.timer_text, font=("Sans", 13, "bold")).pack(anchor="w", pady=(9, 2))
+        ttk.Progressbar(frame, variable=self.progress_value, maximum=100, mode="determinate").pack(fill="x", pady=(0, 5))
         ttk.Label(frame, text="Test label").pack(anchor="w", pady=(12, 0))
         ttk.Entry(frame, textvariable=self.label).pack(fill="x")
         buttons = ttk.Frame(frame)
@@ -91,11 +98,29 @@ class Optimizer:
             messagebox.showerror("Sensors unavailable", "Cannot read CPU package temperature. Check lm_sensors and run: sensors -j")
             return
         self.samples = []
+        self.started_at = time.monotonic()
+        self.progress_value.set(0)
+        self.timer_text.set("15:00 remaining • 00:00 elapsed")
         self.recording = True
         self.start_button.configure(text="Stop & save")
         self.status.set("Recording • run a stable mining load for 15–20 minutes")
 
     def tick(self):
+        if self.recording and self.started_at is not None:
+            elapsed = max(0, time.monotonic() - self.started_at)
+            remaining = max(0, TEST_SECONDS - elapsed)
+            self.progress_value.set(min(100, elapsed / TEST_SECONDS * 100))
+            self.timer_text.set(
+                f"{int(remaining)//60:02d}:{int(remaining)%60:02d} remaining • "
+                f"{int(elapsed)//60:02d}:{int(elapsed)%60:02d} elapsed"
+            )
+            if elapsed >= TEST_SECONDS:
+                self.recording = False
+                self.start_button.configure(text="Start recording")
+                self.save()
+                self.timer_text.set("00:00 remaining • 15:00 elapsed • COMPLETE")
+                self.root.after(INTERVAL_MS, self.tick)
+                return
         try:
             temp = cpu_temperature()
             self.temperature.set("CPU: " + (f"{temp:.1f} °C" if temp is not None else "unavailable"))
