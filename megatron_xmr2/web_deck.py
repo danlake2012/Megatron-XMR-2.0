@@ -69,6 +69,10 @@ class Bridge(QObject):
         self.window.restart_app()
 
     @Slot()
+    def openFanOptimizer(self):
+        self.window.open_fan_optimizer()
+
+    @Slot()
     def toggleFullscreen(self):
         if self.window.isFullScreen():
             self.window.showNormal()
@@ -124,6 +128,17 @@ class WebCommandDeck(QMainWindow):
         QTimer.singleShot(1200,self.poll)
         QTimer.singleShot(2500,self.check_update)
 
+
+    def open_fan_optimizer(self):
+        script=self.repo/"scripts"/"fan_optimizer.py"
+        if not script.is_file():
+            self.update_message("error","Fan Optimizer is not installed yet")
+            return
+        try:
+            subprocess.Popen([sys.executable,str(script)],cwd=str(self.repo),
+                             stdin=subprocess.DEVNULL,start_new_session=True)
+        except OSError as exc:
+            self.update_message("error","Fan Optimizer launch failed: "+str(exc)[:120])
 
     def update_message(self, state, message):
         self.bridge.updateStatus.emit(json.dumps({"state":state,"message":message}))
