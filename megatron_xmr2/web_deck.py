@@ -262,16 +262,30 @@ class WebCommandDeck(QMainWindow):
                 return None
             probability=-math.expm1(-total*seconds/difficulty)
             return math.ceil(1/probability) if probability>0 else None
+        # One observed sample per minute. Averages exclude offline observations;
+        # coverage makes gaps explicit rather than pretending 24h/7d/30d were mined.
+        summary={}
         # Persist actual observed farm rates; no fabricated historical samples.
         try:
             with sqlite3.connect(self.history_path,timeout=2) as db:
                 db.execute("INSERT OR REPLACE INTO samples(ts,rate,online) VALUES(?,?,?)",(int(now)//60*60,total,len(active)))
                 db.execute("DELETE FROM samples WHERE ts < ?",(int(now)-31*86400,))
                 rows=db.execute("SELECT ts,rate,online FROM samples WHERE ts >= ? ORDER BY ts",(int(now)-86400,)).fetchall()
+                for key,days in (("24h",1),("7d",7),("30d",30)):
+                    count,avg,first,last=db.execute(
+                        "SELECT COUNT(*),AVG(rate),MIN(ts),MAX(ts) FROM samples "
+                        "WHERE ts >= ? AND online > 0 AND rate > 0",
+                        (int(now)-days*86400,)
+                    ).fetchone()
+                    summary[key]={"avg":round(avg,1) if avg is not None else None,
+                                  "samples":count,
+                                  "coverage_pct":round(100*count/(days*1440),1),
+                                  "first":first,"last":last}
             history=[{"ts":ts,"rate":rate} for ts,rate,online in rows if online>0]
         except sqlite3.Error:
             history=[]
-        payload={"history24":history,"total":total,"online":len(active),"expected":len(readings),
+            summary={}
+        payload={"history24":history,"history_summary":summary,"total":total,"online":len(active),"expected":len(readings),
                  "difficulty":difficulty,"height":node.get("height"),
                  "synced":bool(node.get("synchronized")),
                  "odds24":odds(86400),"odds7":odds(604800),
