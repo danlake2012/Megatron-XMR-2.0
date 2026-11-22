@@ -53,6 +53,20 @@ def choose_gui() -> tuple[Path, str] | None:
     return Path(source), asset.strip()
 
 
+def synchronize() -> None:
+    """Rebase local commits safely; never reset or discard user files."""
+    result = git("pull", "--rebase", "origin", "main", check=False)
+    if result.returncode == 0:
+        return
+    # Leave no half-finished rebase behind if a conflict occurs.
+    if git("rev-parse", "-q", "--verify", "REBASE_HEAD", check=False).returncode == 0:
+        git("rebase", "--abort", check=False)
+    raise RuntimeError(
+        "Could not synchronize Git history safely. Local work was preserved. "
+        + (result.stderr or result.stdout)[-500:]
+    )
+
+
 def publish(source: Path, asset: str) -> str:
     if asset not in ALLOWED:
         raise ValueError(f"Unknown asset '{asset}'. Choose one of: {', '.join(sorted(ALLOWED))}")
@@ -72,7 +86,7 @@ def publish(source: Path, asset: str) -> str:
 
     git("fetch", "origin", "main")
     # Sync before touching files, so a conflict cannot strand a new image commit.
-    git("pull", "--ff-only", "origin", "main")
+    synchronize()
     ASSETS.mkdir(parents=True, exist_ok=True)
     destination = ASSETS / asset
     if source.resolve() != destination.resolve():
