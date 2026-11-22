@@ -86,6 +86,17 @@ button:hover{background:#185574}
 #summary-state{position:absolute;left:1385px;top:854px;width:430px;text-align:center;color:#b9dbe8;font-size:18px;line-height:1.65;z-index:5}
 #summary-state strong{color:#8dffac}
 #live-controls{top:890px}
+
+/* Let the actual cockpit tile colors show through all live text. */
+#live-total,#live-online,.live-worker,#live-farm span,#live-network{
+ background:transparent!important;
+ box-shadow:none!important;
+ border-radius:0!important;
+}
+#live-total,#live-online,.live-worker{ text-shadow:0 0 9px #0bfa63,0 2px 5px #001607!important }
+#live-farm span{ text-shadow:0 1px 5px #00161c,0 0 6px #008d55 }
+#live-network{ text-shadow:0 1px 5px #00121b,0 0 3px #00121b }
+#live-controls{background:rgba(1,17,24,.35)!important}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
