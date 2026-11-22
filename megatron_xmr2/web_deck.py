@@ -91,6 +91,16 @@ class WebCommandDeck(QMainWindow):
         self.resize(1600,900)
         self.config=read_config()
         self.repo=Path(__file__).resolve().parent.parent
+        self.artwork_watcher=None
+        watcher=self.repo/'scripts'/'watch_artwork.py'
+        if watcher.is_file():
+            try:
+                self.artwork_watcher=subprocess.Popen(
+                    [sys.executable,str(watcher)],cwd=str(self.repo),
+                    stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
+            except OSError:
+                self.artwork_watcher=None
         self.update_process=None
         self.update_ready=False
         self.history_path=Path.home()/'.local/share/megatron-xmr2/hashrate-history.sqlite3'
@@ -194,6 +204,11 @@ class WebCommandDeck(QMainWindow):
             QApplication.instance().quit()
         else:
             self.update_message("error","Could not launch updated application")
+
+    def closeEvent(self,event):
+        if self.artwork_watcher is not None and self.artwork_watcher.poll() is None:
+            self.artwork_watcher.terminate()
+        super().closeEvent(event)
 
     def keyPressEvent(self,event):
         if event.key()==Qt.Key.Key_F11:
