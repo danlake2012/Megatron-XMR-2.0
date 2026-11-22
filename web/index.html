@@ -110,6 +110,18 @@ button:hover{background:#185574}
 #portrait0{left:110px}#portrait1{left:720px}#portrait2{left:1310px}
 #live-worker0{left:340px;width:245px}#live-worker1{left:950px;width:245px}#live-worker2{left:1550px;width:245px}
 #cpu0{left:338px}#cpu1{left:948px}#cpu2{left:1547px}
+
+/* Top-row text: fit within the clean-art panel interiors. */
+#label-farm{left:175px;top:242px;font-size:23px}
+#label-total{left:790px;top:237px;font-size:23px}
+#label-network{left:1360px;top:239px;font-size:23px}
+#live-farm{top:283px;left:188px;width:320px;gap:7px;font-size:17px;line-height:1.15}
+#live-farm span{height:42px;min-height:0;box-sizing:border-box;padding:0 2px;display:flex;align-items:center;white-space:nowrap}
+#live-total{top:291px;left:700px;width:515px;height:80px;font-size:68px}
+#live-online{top:375px;left:755px;width:405px;height:31px;font-size:21px}
+#live-network{top:294px;left:1368px;width:310px;min-height:0;padding:0;font-size:17px;line-height:1.48}
+#history-chart{left:145px;top:826px;width:405px;height:122px}
+#history-state{left:143px;top:955px;width:406px;font-size:13px}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
@@ -144,15 +156,26 @@ const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=nul
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
 function drawHistory(rows){
- const pts=(rows||[]).filter(p=>Number.isFinite(Number(p.ts))&&Number.isFinite(Number(p.rate))&&Number(p.rate)>=0);
- const now=Date.now()/1000, start=now-86400, recent=pts.filter(p=>p.ts>=start&&p.ts<=now+60);
- if(recent.length<2){el('history-line').setAttribute('d','');el('history-area').setAttribute('d','');el('history-state').textContent=recent.length?'Recording history • 1 sample':'Collecting verified history…';return}
- const values=recent.map(p=>Number(p.rate)),max=Math.max(1,...values)*1.1;
- const xy=recent.map(p=>[Math.max(0,Math.min(367,(p.ts-start)/86400*367)),107-Number(p.rate)/max*101]);
+ const now=Date.now()/1000, start24=now-86400;
+ const recent=(rows||[]).map(p=>({ts:Number(p.ts),rate:Number(p.rate)}))
+  .filter(p=>Number.isFinite(p.ts)&&Number.isFinite(p.rate)&&p.rate>=0&&p.ts>=start24&&p.ts<=now+60)
+  .sort((a,b)=>a.ts-b.ts);
+ const lineEl=el('history-line'),areaEl=el('history-area'),state=el('history-state');
+ if(recent.length<2){lineEl.setAttribute('d','');areaEl.setAttribute('d','');state.textContent=recent.length?'Recording history • 1 verified sample':'Waiting for verified hashrate samples…';return}
+ // Show the entire observed span until a full day exists; never fabricate prior samples.
+ const first=recent[0].ts,last=recent[recent.length-1].ts,span=Math.max(1,last-first);
+ const coveredHours=(last-first)/3600;
+ const axisStart=coveredHours>=23.9?start24:first;
+ const axisEnd=coveredHours>=23.9?now:last;
+ const axisSpan=Math.max(1,axisEnd-axisStart);
+ const max=Math.max(1,...recent.map(p=>p.rate))*1.12;
+ const xy=recent.map(p=>[Math.max(0,Math.min(405,(p.ts-axisStart)/axisSpan*405)),116-p.rate/max*110]);
  const line=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
- el('history-line').setAttribute('d',line);
- el('history-area').setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',113 L'+xy[0][0].toFixed(1)+',113 Z');
- el('history-state').textContent=recent.length+' recorded samples • 24h rolling';
+ lineEl.setAttribute('d',line);
+ areaEl.setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',122 L'+xy[0][0].toFixed(1)+',122 Z');
+ const duration=last-first;
+ const label=duration<3600?Math.max(1,Math.round(duration/60))+'m':(duration/3600).toFixed(1)+'h';
+ state.textContent=recent.length+' verified samples • '+label+' observed / 24h';
 }
 function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
 drawHistory(data.history24);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
