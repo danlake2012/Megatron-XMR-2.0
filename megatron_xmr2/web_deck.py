@@ -183,7 +183,25 @@ class WebCommandDeck(QMainWindow):
             self.update_message("error","Staged changes detected • update blocked")
             return
         self.update_message("busy","Installing update…")
-        self.run_git(["pull","--ff-only","origin","main"],self._pulled)
+        self.run_git(["pull","--rebase","origin","main"],self._rebased)
+
+    def _rebased(self, ok, out, err):
+        if ok:
+            self._pulled(True, out, err)
+            return
+        # A conflict must never strand the user in a half-completed rebase.
+        self._rebase_failure = (err or out)[-240:]
+        self.run_git(["rebase","--abort"],self._aborted_rebase)
+
+    def _aborted_rebase(self, ok, out, err):
+        if ok:
+            self.update_message("error",
+                "Update conflict; rebase safely aborted. Local work preserved. "
+                + self._rebase_failure[-120:])
+        else:
+            self.update_message("error",
+                "Update needs attention; local work preserved. "
+                + self._rebase_failure[-120:])
 
     def _pulled(self, ok, out, err):
         if not ok:
