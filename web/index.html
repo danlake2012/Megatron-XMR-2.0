@@ -150,7 +150,7 @@ button:hover{background:#185574}
 }
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
-<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
+<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fan-optimizer" title="Open Fan Optimizer">✦ FAN OPTIMIZER</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
 <section class="glass hash"><div class="big" id="total">CONNECTING…</div><div class="small" id="online">WAITING FOR VERIFIED TELEMETRY</div></section>
 <div id="state">CONNECTING TO LOCAL PYTHON BRIDGE</div>
 <section class="glass worker w1"><h2 id="name0">MEGATRON</h2><div class="symbol">⌘</div><div class="rate" id="rate0">— H/s</div><div class="status" id="status0">CHECKING</div></section>
@@ -228,6 +228,7 @@ el('check-update').onclick=()=>bridge&&bridge.checkUpdate();
 el('install-update').onclick=()=>bridge&&bridge.installUpdate();
 el('restart-update').onclick=()=>bridge&&bridge.restartToUpdate();
 el('settings').onclick=()=>bridge&&bridge.openSettings();
+el('fan-optimizer').onclick=()=>bridge&&bridge.openFanOptimizer();
 el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentElement.requestFullscreen();
 el('minimize').onclick=()=>bridge&&bridge.minimize();
 el('close').onclick=()=>bridge&&bridge.closeApp();
