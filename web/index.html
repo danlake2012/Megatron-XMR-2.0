@@ -67,16 +67,19 @@ button:hover{background:#185574}
 #live-status{display:none}
 #live-controls{top:870px;background:#03131b;padding:4px;border-radius:5px}
 #live-coin{display:none}
+#update-indicator{position:absolute;right:32px;top:123px;z-index:9;background:#041321ed;color:#9feeff;border:1px solid #14bfe9;border-radius:5px;padding:5px 9px;font-size:15px;max-width:470px;text-align:right}
+.toolbar{transform:scale(.78)!important;right:14px!important;top:7px!important}
+.toolbar button:disabled{opacity:.45;cursor:not-allowed}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
-<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
+<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
 <section class="glass hash"><div class="big" id="total">CONNECTING…</div><div class="small" id="online">WAITING FOR VERIFIED TELEMETRY</div></section>
 <div id="state">CONNECTING TO LOCAL PYTHON BRIDGE</div>
 <section class="glass worker w1"><h2 id="name0">MEGATRON</h2><div class="symbol">⌘</div><div class="rate" id="rate0">— H/s</div><div class="status" id="status0">CHECKING</div></section>
 <section class="glass worker w2"><h2 id="name1">DELL 5400</h2><div class="symbol">▣</div><div class="rate" id="rate1">— H/s</div><div class="status" id="status1">CHECKING</div></section>
 <section class="glass worker w3"><h2 id="name2">DELL 5420</h2><div class="symbol">▣</div><div class="rate" id="rate2">— H/s</div><div class="status" id="status2">CHECKING</div></section>
 
-<div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
+<div id="update-indicator">UPDATER • CONNECTING</div><div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
 <div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span></div>
 <div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br>Block time: ~2 min<br>Share: <b id="netshare">—</b></div>
 <div id="live-worker0" class="live live-worker">— H/s</div><div id="live-worker1" class="live live-worker">— H/s</div><div id="live-worker2" class="live live-worker">— H/s</div>
@@ -103,11 +106,15 @@ function beep(){try{audio=audio||new(window.AudioContext||window.webkitAudioCont
 function alarm(message){el('alarm').classList.add('alert');el('live-alarm').classList.add('alert');el('alarmText').textContent=message;beep();clearInterval(interval);interval=setInterval(beep,1000)}
 el('live-test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');el('live-silence').onclick=()=>{clearInterval(interval);el('live-alarm').classList.remove('alert');el('alarm').classList.remove('alert')};el('test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
 el('silence').onclick=()=>{clearInterval(interval);el('alarm').classList.remove('alert');el('alarmText').textContent='ALARM SILENCED'};
+function updater(payload){let data;try{data=JSON.parse(payload)}catch(e){return}el('update-indicator').textContent='UPDATER • '+data.message;el('install-update').disabled=data.state!=='available';el('restart-update').disabled=data.state!=='ready'}
+el('check-update').onclick=()=>bridge&&bridge.checkUpdate();
+el('install-update').onclick=()=>bridge&&bridge.installUpdate();
+el('restart-update').onclick=()=>bridge&&bridge.restartToUpdate();
 el('settings').onclick=()=>bridge&&bridge.openSettings();
 el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentElement.requestFullscreen();
 el('minimize').onclick=()=>bridge&&bridge.minimize();
 el('close').onclick=()=>bridge&&bridge.closeApp();
 document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();if(bridge)bridge.toggleFullscreen();else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}});
-if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.alarm.connect(alarm);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
+if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
 else el('state').textContent='BROWSER PREVIEW ONLY • LAUNCH WITH PYTHON WEBENGINE FOR LIVE DATA';
 </script></body></html>
