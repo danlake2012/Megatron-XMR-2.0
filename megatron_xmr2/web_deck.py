@@ -2,11 +2,12 @@
 import json
 import math
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Property, QThreadPool, QTimer, QRunnable, Signal, Slot, Qt, QUrl
+from PySide6.QtCore import QObject, Property, QThreadPool, QTimer, QRunnable, Signal, Slot, Qt, QUrl, QProcess
 from PySide6.QtWidgets import QApplication, QMainWindow
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -40,6 +41,7 @@ class Bridge(QObject):
     telemetry=Signal(str)
     alarm=Signal(str)
     settingsChanged=Signal(str)
+    updateStatus=Signal(str)
 
     def __init__(self,window):
         super().__init__()
@@ -52,6 +54,18 @@ class Bridge(QObject):
             self.window.config=dialog.config
             self.settingsChanged.emit(json.dumps(self.window.config.get("electricity",{})))
             self.window.poll()
+
+    @Slot()
+    def checkUpdate(self):
+        self.window.check_update()
+
+    @Slot()
+    def installUpdate(self):
+        self.window.install_update()
+
+    @Slot()
+    def restartToUpdate(self):
+        self.window.restart_app()
 
     @Slot()
     def toggleFullscreen(self):
@@ -75,6 +89,9 @@ class WebCommandDeck(QMainWindow):
         self.setWindowTitle("MEGATRON XMR 2.0 • WEB COMMAND DECK")
         self.resize(1600,900)
         self.config=read_config()
+        self.repo=Path(__file__).resolve().parent.parent
+        self.update_process=None
+        self.update_ready=False
         self.pending=False
         self.active_job=None
         self.pool=QThreadPool.globalInstance()
@@ -90,6 +107,88 @@ class WebCommandDeck(QMainWindow):
         self.timer.timeout.connect(self.poll)
         self.timer.start(self.config["poll_seconds"]*1000)
         QTimer.singleShot(1200,self.poll)
+        QTimer.singleShot(2500,self.check_update)
+
+
+    def update_message(self, state, message):
+        self.bridge.updateStatus.emit(json.dumps({"state":state,"message":message}))
+
+    def run_git(self, args, callback):
+        if self.update_process is not None:
+            self.update_message("busy","Update operation already running")
+            return
+        proc=QProcess(self)
+        proc.setWorkingDirectory(str(self.repo))
+        self.update_process=proc
+        self.update_message("busy","Checking repository…")
+        def finished(code, status):
+            stdout=bytes(proc.readAllStandardOutput()).decode("utf-8","replace").strip()
+            stderr=bytes(proc.readAllStandardError()).decode("utf-8","replace").strip()
+            self.update_process=None
+            proc.deleteLater()
+            callback(code==0, stdout, stderr)
+        proc.finished.connect(finished)
+        proc.start("git", args)
+
+    def check_update(self):
+        self.run_git(["fetch","--quiet","origin","main"],self._checked_fetch)
+
+    def _checked_fetch(self, ok, out, err):
+        if not ok:
+            self.update_message("error","Update check failed: "+err[-160:])
+            return
+        self.run_git(["rev-list","--count","HEAD..origin/main"],self._checked_count)
+
+    def _checked_count(self, ok, out, err):
+        if not ok or not out.isdigit():
+            self.update_message("error","Cannot determine update status")
+            return
+        count=int(out)
+        self.update_ready=False
+        if count==0:
+            self.update_message("current","Up to date")
+        else:
+            self.update_message("available",f"{count} commit(s) available • select UPDATE")
+
+    def install_update(self):
+        if self.update_process is not None:
+            self.update_message("busy","Update already running")
+            return
+        # Tracked edits must be preserved; untracked local artwork is not a blocker.
+        self.run_git(["diff","--quiet","HEAD"],self._checked_clean)
+
+    def _checked_clean(self, ok, out, err):
+        if not ok:
+            self.update_message("error","Local tracked changes detected • update blocked to protect your work")
+            return
+        self.run_git(["diff","--cached","--quiet"],self._checked_staged)
+
+    def _checked_staged(self, ok, out, err):
+        if not ok:
+            self.update_message("error","Staged changes detected • update blocked")
+            return
+        self.update_message("busy","Installing update…")
+        self.run_git(["pull","--ff-only","origin","main"],self._pulled)
+
+    def _pulled(self, ok, out, err):
+        if not ok:
+            self.update_message("error","Update failed safely: "+(err or out)[-200:])
+            return
+        self.update_ready=True
+        self.update_message("ready","Update installed • select RESTART TO UPDATE")
+
+    def restart_app(self):
+        if not self.update_ready:
+            self.update_message("error","Install an update before restarting")
+            return
+        executable=str(self.repo/".venv/bin/python")
+        if not Path(executable).exists():
+            executable=sys.executable
+        started,_=QProcess.startDetached(executable,[str(self.repo/"web_app.py")],str(self.repo))
+        if started:
+            QApplication.instance().quit()
+        else:
+            self.update_message("error","Could not launch updated application")
 
     def keyPressEvent(self,event):
         if event.key()==Qt.Key.Key_F11:
