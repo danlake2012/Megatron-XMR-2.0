@@ -178,7 +178,7 @@ button:hover{background:#185574}
 <footer class="footer"><div id="alarm"><button id="test">🔊 TEST ALARM</button><button id="silence">SILENCE</button><span id="alarmText">BLOCK ALARM • WALLET NOT VERIFIED</span></div><div id="odds">24H: — &nbsp; | &nbsp; 7D: —</div></footer>
 </main>
 <script>
-const el=id=>document.getElementById(id);let bridge=null,audio=null,interval=null;
+const el=id=>document.getElementById(id);let bridge=null,audio=null;
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
 function drawHistory(rows){
@@ -219,10 +219,62 @@ el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocale
 el('live-odds').textContent=el('odds').textContent;const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
 el('power').textContent=w>0?'ELECTRICITY • '+w.toLocaleString()+' W • $'+(w*p*24/1000).toFixed(2)+'/DAY (EST.)':'ELECTRICITY • SET FARM WATTS IN SETTINGS';
 if(!el('alarm').classList.contains('alert'))el('alarmText').textContent=data.wallet_status||'WALLET NOT VERIFIED'}
-function beep(){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(500,audio.currentTime);o.frequency.linearRampToValueAtTime(1000,audio.currentTime+.5);g.gain.setValueAtTime(.001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.17,audio.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.6)}catch(e){el('alarmText').textContent='AUDIO ERROR: '+e.message}}
-function alarm(message){el('alarm').classList.add('alert');el('live-alarm').classList.add('alert');el('alarmText').textContent=message;beep();clearInterval(interval);interval=setInterval(beep,1000)}
-el('live-test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');el('live-silence').onclick=()=>{clearInterval(interval);el('live-alarm').classList.remove('alert');el('alarm').classList.remove('alert')};el('test').onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
-el('silence').onclick=()=>{clearInterval(interval);el('alarm').classList.remove('alert');el('alarmText').textContent='ALARM SILENCED'};
+let sirenBuffer = null, playingSiren = null;
+function makeSiren(context){
+  const rate = 44100;
+  const buffer = context.createBuffer(1, 15 * rate, rate);
+  const samples = buffer.getChannelData(0);
+  const smooth = x => x*x*(3-2*x);
+  const rotor = p => Math.sin(p) + .39*Math.sin(2*p) + .21*Math.sin(3*p) +
+                     .13*Math.sin(4*p) + .075*Math.sin(5*p);
+  let phase = 0;
+  for(let i=0; i<samples.length; i++){
+    const t = i/rate, x = t%7.5;
+    const spin = x<3.4 ? smooth(x/3.4) : x<4.2 ? 1 : 1-smooth((x-4.2)/3.3);
+    phase += 2*Math.PI*(170+420*spin)/rate;
+    const envelope = (.26+.74*spin)*Math.min(1,t/.6,(15-t)/1.2);
+    const wave = rotor(phase)+.53*rotor(phase*1.25);
+    samples[i] = Math.round(14500*envelope*wave*(.94+.06*Math.sin(t*3.1)))/32768;
+  }
+  return buffer;
+}
+
+let alarmGeneration = 0;
+
+function stopSiren(){
+  alarmGeneration++;
+  if(playingSiren){ playingSiren.stop(); playingSiren = null; }
+}
+
+async function alarm(message){
+  stopSiren();
+  const generation = alarmGeneration;
+  for(const id of ['alarm','live-alarm']) el(id).classList.add('alert');
+  el('alarmText').textContent = message;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    await audio.resume();
+    if(generation !== alarmGeneration) return;
+    sirenBuffer ??= makeSiren(audio);
+    const source = audio.createBufferSource();
+    source.buffer = sirenBuffer;
+    source.connect(audio.destination);
+    source.onended = ()=>{
+      source.disconnect();
+      if(playingSiren===source) playingSiren=null;
+    };
+    playingSiren = source;
+    source.start();
+  } catch(error){ el('alarmText').textContent = message+' • AUDIO ERROR: '+error.message; }
+}
+
+function silenceAlarm(){
+  stopSiren();
+  for(const id of ['alarm','live-alarm']) el(id).classList.remove('alert');
+  el('alarmText').textContent = 'ALARM SILENCED';
+}
+for(const id of ['live-test','test']) el(id).onclick=()=>alarm('TEST ALARM • NO BLOCK FOUND');
+for(const id of ['live-silence','silence']) el(id).onclick=silenceAlarm;
 function updater(payload){let data;try{data=JSON.parse(payload)}catch(e){return}el('update-indicator').textContent='UPDATER • '+data.message;el('install-update').disabled=data.state!=='available';el('restart-update').disabled=data.state!=='ready'}
 el('check-update').onclick=()=>bridge&&bridge.checkUpdate();
 el('install-update').onclick=()=>bridge&&bridge.installUpdate();
