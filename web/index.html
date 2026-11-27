@@ -69,6 +69,12 @@ button:hover{background:#185574}
 #live-coin{display:none}
 #update-indicator{position:absolute;right:32px;top:123px;z-index:9;background:#041321ed;color:#9feeff;border:1px solid #14bfe9;border-radius:5px;padding:5px 9px;font-size:15px;max-width:470px;text-align:right}
 .toolbar{transform:scale(.78)!important;right:14px!important;top:7px!important}
+#cpu-optimizer-panel{position:absolute;right:34px;top:204px;z-index:15;width:440px;background:#041321f7;color:#d6f9ff;border:1px solid #14bfe9;border-radius:8px;padding:14px;box-shadow:0 0 24px #000a;font-size:16px}
+#cpu-optimizer-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#cpu-optimizer-controls{display:flex;align-items:center;gap:8px;margin-top:10px}
+#cpu-optimizer-worker{flex:1;min-width:0;background:#071e2a;color:#d6f9ff;border:1px solid #14bfe9;border-radius:5px;padding:6px;font:inherit}
+#cpu-optimizer-stage{margin-top:8px;font-weight:bold;color:#75e6fb}
+#cpu-optimizer-log{max-height:200px;overflow:auto;overflow-wrap:anywhere;margin:8px 0 0;white-space:pre-wrap;font:inherit}
 .toolbar button:disabled{opacity:.45;cursor:not-allowed}
 
 /* Clean-art cockpit: functional text lives in HTML, never in the background PNG. */
@@ -84,6 +90,7 @@ button:hover{background:#185574}
 .live-worker{top:515px}
 #history-state{position:absolute;left:92px;top:872px;width:425px;text-align:center;color:#b9dbe8;font-size:17px;z-index:5}
 #summary-state{position:absolute;left:1385px;top:854px;width:430px;text-align:center;color:#b9dbe8;font-size:18px;line-height:1.65;z-index:5}
+#summary-state.wow-summary{left:1412px;top:814px;width:438px;font-size:16px;line-height:21px;font-variant-numeric:tabular-nums}
 #summary-state strong{color:#8dffac}
 #live-controls{top:890px}
 
@@ -148,9 +155,19 @@ button:hover{background:#185574}
  border-radius:7px!important;
  padding:8px 12px!important;
 }
+#coin-view-control{position:absolute;top:113px;left:25px;z-index:12;display:flex;align-items:center;gap:9px;padding:5px 8px;background:#041321ef;border:1px solid #14bfe9;border-radius:7px;color:#a9eaff}
+#coin-view-control label{font-size:12px;font-weight:800;letter-spacing:1px}
+#wow-settings[hidden]{display:none}
+#wow-settings{font-size:12px;padding:4px 7px}
+#coin-selector{background:#0a2435;color:#defaff;border:1px solid #378da3;border-radius:4px;padding:4px 6px;font:inherit;font-size:14px}
+#coin-view-status{position:absolute;z-index:13;left:25px;top:153px;color:#b5eaf5;background:#041321ef;padding:4px 8px;border-radius:4px;font-size:13px}
+#coin-view-status:empty{display:none}
+#label-m0,#label-m3{top:462px;width:230px;text-align:center}#label-m0{left:95px}#label-m3{left:342px}#portrait0{display:none}#live-worker0,#live-worker3{width:230px;font-size:32px}#live-worker0,#cpu0{left:95px}#live-worker3,#cpu3{left:342px}#cpu0,#cpu3{width:230px}#uptime3{position:absolute;top:625px;left:342px;width:230px;text-align:center;color:#bcefff;z-index:5}#live-farm span{height:27px!important}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
-<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="fan-optimizer" title="Open Fan Optimizer">✦ FAN OPTIMIZER</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
+<div id="coin-view-control"><label for="coin-selector">VIEW COIN</label><select id="coin-selector" disabled><option value="XMR">MONERO · XMR</option></select><button id="wow-settings" hidden>WOW SETTINGS</button></div>
+<div id="coin-view-status" role="status"></div>
+<div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="zephyr-wallet">ZEPH WALLET</button><button id="fan-optimizer" title="Open Fan Optimizer">✦ FAN OPTIMIZER</button><button id="cpu-optimizer" title="Run CPU Optimizer and show progress">CPU OPTIMIZER</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
 <section class="glass hash"><div class="big" id="total">CONNECTING…</div><div class="small" id="online">WAITING FOR VERIFIED TELEMETRY</div></section>
 <div id="state">CONNECTING TO LOCAL PYTHON BRIDGE</div>
 <section class="glass worker w1"><h2 id="name0">MEGATRON</h2><div class="symbol">⌘</div><div class="rate" id="rate0">— H/s</div><div class="status" id="status0">CHECKING</div></section>
@@ -158,7 +175,7 @@ button:hover{background:#185574}
 <section class="glass worker w3"><h2 id="name2">DELL 5420</h2><div class="symbol">▣</div><div class="rate" id="rate2">— H/s</div><div class="status" id="status2">CHECKING</div></section>
 
 <div id="label-farm" class="panel-label">FARM STATUS</div><div id="label-total" class="panel-label">COMBINED HASHRATE</div><div id="label-network" class="panel-label">MONERO NETWORK</div>
-<div id="label-m0" class="panel-label">MEGATRON</div><div id="label-m1" class="panel-label">DELL 5400</div><div id="label-m2" class="panel-label">DELL 5420</div>
+<div id="label-m3" class="panel-label">OPTIMUS</div><div id="live-worker3" class="live live-worker">— H/s</div><div id="cpu3" class="cpu-temp">CPU: —</div><div id="uptime3">Uptime: —</div><div id="label-m0" class="panel-label">MEGATRON</div><div id="label-m1" class="panel-label">DELL 5400</div><div id="label-m2" class="panel-label">DELL 5420</div>
 <img id="portrait0" class="machine-portrait" src="../assets/megatron-rgb.webp" alt="MEGATRON RGB tower"><img id="portrait1" class="machine-portrait" src="../assets/dell-5400.webp" alt="Dell 5400 laptop"><img id="portrait2" class="machine-portrait" src="../assets/dell-5420.webp" alt="Dell 5420 laptop">
 <div id="cpu0" class="cpu-temp">CPU: —</div><div id="cpu1" class="cpu-temp">CPU: —</div><div id="cpu2" class="cpu-temp">CPU: —</div>
 <svg id="history-chart" viewBox="0 0 367 113" preserveAspectRatio="none" aria-label="24-hour observed farm hashrate">
@@ -166,9 +183,18 @@ button:hover{background:#185574}
 <path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg><div id="history-scale"></div>
 <div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
 <div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h avg H/s: <strong>Collecting data</strong><br>7d avg H/s: <strong>Collecting data</strong><br>30d avg H/s: <strong>Collecting data</strong></div>
+<section id="cpu-optimizer-panel" aria-labelledby="cpu-optimizer-title" hidden>
+<div id="cpu-optimizer-heading"><strong id="cpu-optimizer-title">CPU OPTIMIZER</strong><button id="cpu-optimizer-action">CLOSE</button></div>
+<div id="cpu-optimizer-controls"><label for="cpu-optimizer-worker">Worker</label>
+<select id="cpu-optimizer-worker"><option value="local">MEGATRON</option><option value="all">All workers</option></select>
+<button id="cpu-optimizer-start">RUN</button></div>
+<div id="cpu-optimizer-stage" role="status"></div>
+<div id="cpu-optimizer-progress"></div>
+<pre id="cpu-optimizer-log"></pre>
+</section>
 <div id="update-indicator">UPDATER • CONNECTING</div><div id="live-total" class="live">CONNECTING…</div><div id="live-online" class="live">WAITING FOR VERIFIED MINERS</div>
-<div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span></div>
-<div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br>Block time: ~2 min<br>Share: <b id="netshare">—</b></div>
+<div id="live-farm"><span id="farm0">MEGATRON • CHECKING</span><span id="farm1">DELL 5400 • CHECKING</span><span id="farm2">DELL 5420 • CHECKING</span><span id="farm3">OPTIMUS • CHECKING</span></div>
+<div id="live-network">Network: <b id="netrate">—</b><br>Height: <b id="netheight">—</b><br><span id="interval-label">Block time</span>: <b id="netinterval">~2 min</b><br>Share: <b id="netshare">—</b></div>
 <div id="live-worker0" class="live live-worker">— H/s</div><div id="live-worker1" class="live live-worker">— H/s</div><div id="live-worker2" class="live live-worker">— H/s</div>
 <div id="live-status">CONNECTING TO LIVE MINERS</div>
 <div id="live-controls">FARM CONTROLS DISABLED • READ-ONLY UNTIL SAFETY VERIFIED</div>
@@ -178,10 +204,10 @@ button:hover{background:#185574}
 <footer class="footer"><div id="alarm"><button id="test">🔊 TEST ALARM</button><button id="silence">SILENCE</button><span id="alarmText">BLOCK ALARM • WALLET NOT VERIFIED</span></div><div id="odds">24H: — &nbsp; | &nbsp; 7D: —</div></footer>
 </main>
 <script>
-const el=id=>document.getElementById(id);let bridge=null,audio=null;
+const el=id=>document.getElementById(id);let bridge=null,audio=null,alarmTimer=null;
 function resize(){el('deck').style.setProperty('--scale',Math.min(innerWidth/1920,innerHeight/1080))}addEventListener('resize',resize);resize();
 function rate(v){return v==null?'— H/s':Math.round(v).toLocaleString()+' H/s'}
-function drawHistory(rows){
+function drawHistory(rows,fixedDay=false){
  const now=Date.now()/1000,start24=now-86400;
  const recent=(rows||[]).map(p=>({ts:Number(p.ts),rate:Number(p.rate)}))
   .filter(p=>Number.isFinite(p.ts)&&Number.isFinite(p.rate)&&p.rate>=0&&p.ts>=start24&&p.ts<=now+60)
@@ -189,18 +215,24 @@ function drawHistory(rows){
  const lineEl=el('history-line'),areaEl=el('history-area'),state=el('history-state'),scale=el('history-scale');
  if(recent.length<2){lineEl.setAttribute('d','');areaEl.setAttribute('d','');scale.textContent='';state.textContent=recent.length?'Recording • 1 verified sample':'Waiting for verified samples…';return}
  const first=recent[0].ts,last=recent[recent.length-1].ts;
- const fullDay=last-first>=23.9*3600;
+ const fullDay=fixedDay||last-first>=23.9*3600;
  const axisStart=fullDay?start24:first,axisEnd=fullDay?now:last;
  const axisSpan=Math.max(1,axisEnd-axisStart);
  const peak=Math.max(1,...recent.map(p=>p.rate));
  const max=peak*1.15;
  const xy=recent.map(p=>[Math.max(0,Math.min(367,(p.ts-axisStart)/axisSpan*367)),106-p.rate/max*98]);
- const line=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
- lineEl.setAttribute('d',line);
- areaEl.setAttribute('d',line+' L'+xy[xy.length-1][0].toFixed(1)+',113 L'+xy[0][0].toFixed(1)+',113 Z');
+ const segments=[];
+ xy.forEach((point,i)=>{
+  if(i===0||(fixedDay&&recent[i].ts-recent[i-1].ts>120))segments.push([]);
+  segments.at(-1).push(point);
+ });
+ const path=points=>points.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+ lineEl.setAttribute('d',segments.map(path).join(' '));
+ areaEl.setAttribute('d',segments.filter(points=>points.length>1).map(points=>
+  path(points)+' L'+points.at(-1)[0].toFixed(1)+',113 L'+points[0][0].toFixed(1)+',113 Z').join(' '));
  const avg=recent.reduce((sum,p)=>sum+p.rate,0)/recent.length;
  scale.textContent='AVG '+Math.round(avg).toLocaleString()+' H/s  |  PEAK '+Math.round(peak).toLocaleString()+' H/s';
- const hours=(last-first)/3600;
+ const hours=fixedDay?recent.length/60:(last-first)/3600;
  state.textContent=recent.length+' verified samples • '+(hours<1?Math.max(1,Math.round(hours*60))+'m':hours.toFixed(1)+'h')+' of 24h';
 }
 function renderSummary(summary){
@@ -211,14 +243,160 @@ function renderSummary(summary){
  });
  el('summary-state').innerHTML=lines.join('<br>');
 }
-function update(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
+function renderMonero(data){if(data.error){el('live-status').textContent='TELEMETRY ERROR: '+data.error;return}
 drawHistory(data.history24);renderSummary(data.history_summary);el('live-total').textContent=rate(data.total);el('live-online').textContent=data.online+' / '+data.expected+' MINERS ONLINE';el('live-status').textContent='';el('netheight').textContent=data.height||'—';el('netrate').textContent=data.difficulty?(Number(data.difficulty)/120/1e9).toFixed(2)+' GH/s (estimate)':'—';el('netshare').textContent=data.difficulty&&data.total?(data.total/(Number(data.difficulty)/120)*100).toFixed(6)+'%':'—';el('total').textContent=rate(data.total);el('online').textContent=data.online+' / '+data.expected+' VERIFIED MINERS';
 el('state').textContent='NODE '+(data.synced?'SYNCED':'NOT VERIFIED')+' • BLOCK '+(data.height||'—')+' • DIFFICULTY '+(data.difficulty?Number(data.difficulty).toLocaleString():'—');
-(data.workers||[]).slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('cpu'+i).textContent='CPU: '+(w.temp==null?'Unavailable':Number(w.temp).toFixed(1)+' °C');el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
+const optimus=(data.workers||[]).find(w=>w.name==='OPTIMUS');showOptimusUptime(optimus?.uptime);el('live-worker3').textContent=rate(optimus?.rate);el('cpu3').textContent='CPU: '+(optimus?.temp==null?'—':optimus.temp.toFixed(1)+' °C');el('farm3').textContent='OPTIMUS • '+(optimus?.online?'ONLINE':'OFFLINE');
+(data.workers||[]).filter(w=>w.name!=='OPTIMUS').slice(0,3).forEach((w,i)=>{el('live-worker'+i).textContent=rate(w.rate);el('cpu'+i).textContent='CPU: '+(w.temp==null?'Unavailable':Number(w.temp).toFixed(1)+' °C');el('farm'+i).textContent=(w.online?'✓ ':'✕ ')+w.name+' • '+(w.online?'ONLINE':'OFFLINE');el('name'+i).textContent=w.name;el('rate'+i).textContent=rate(w.rate);el('status'+i).textContent=w.online?'● HASHING'+(w.temp!=null?' • '+w.temp+'°C':''):'● NOT VERIFIED'});
 el('odds').textContent='24H: '+(data.odds24?'1 in '+Number(data.odds24).toLocaleString():'—')+'  |  7D: '+(data.odds7?'1 in '+Number(data.odds7).toLocaleString():'—');
 el('live-odds').textContent=el('odds').textContent;const e=data.electricity||{},w=Number(e.farm_watts||0),p=Number(e.rate_usd_kwh||0);
 el('power').textContent=w>0?'ELECTRICITY • '+w.toLocaleString()+' W • $'+(w*p*24/1000).toFixed(2)+'/DAY (EST.)':'ELECTRICITY • SET FARM WATTS IN SETTINGS';
 if(!el('alarm').classList.contains('alert'))el('alarmText').textContent=data.wallet_status||'WALLET NOT VERIFIED'}
+let selectedCoin="XMR", moneroTelemetry=null, zephyrData=null, wowneroData=null;
+function update(data){
+ if(!data.error)moneroTelemetry=data;
+ if(selectedCoin==="XMR")renderMonero(data);
+}
+function applyCoinSelection(payload){
+ const selection=JSON.parse(payload);
+ const coin=selection.coins.find(item=>item.ticker===selection.selected);
+ if(!coin)return;
+ const select=el('coin-selector');
+ select.replaceChildren(...selection.coins.map(item=>new Option(
+  item.name.toUpperCase()+' · '+item.ticker+(item.telemetry_available?'':' · PREVIEW'),item.ticker
+ )));
+ selectedCoin=coin.ticker;
+ el("summary-state").classList.toggle("wow-summary",selectedCoin==="WOW");
+ select.value=selectedCoin;
+ select.disabled=false;
+ el('label-network').textContent=coin.name.toUpperCase()+' NETWORK';
+ el('interval-label').textContent=selectedCoin==="WOW"?'Last block':'Block time';
+ el('wow-settings').hidden=selectedCoin!=="WOW";
+ el('coin-view-status').textContent=selection.error ||
+  (selectedCoin==="ZEPH"?coin.algorithm+' · LOCAL SOLO':selectedCoin==="WOW"?coin.algorithm+' · SOLO':'');
+ if(selectedCoin==="XMR"){
+  el('netinterval').textContent='~2 min';
+  el('live-controls').textContent='FARM CONTROLS DISABLED • READ-ONLY UNTIL SAFETY VERIFIED';
+  if(moneroTelemetry)renderMonero(moneroTelemetry);
+  else {
+   el('live-total').textContent='CONNECTING…';
+   el('live-online').textContent='WAITING FOR VERIFIED MINERS';
+   drawHistory([]);
+   renderSummary({});
+  }
+ }else{
+  el('live-total').textContent='— H/s';
+  el('live-online').textContent=coin.name.toUpperCase()+' TELEMETRY PENDING';
+  ['netheight','netrate','netshare','netinterval'].forEach(id=>el(id).textContent='—');
+  ['live-odds','odds'].forEach(id=>el(id).textContent='24H: — | 7D: —');
+  drawHistory([]);
+  el('history-state').textContent='No verified '+coin.ticker+' samples';
+  el('summary-state').textContent=coin.name+' estimates unavailable';
+  el("uptime3").textContent="Uptime: —";
+  for(let i=0;i<4;i++){
+   el('live-worker'+i).textContent='— H/s';
+   el('farm'+i).textContent=el('label-m'+i).textContent+' • '+coin.ticker+' N/A';
+   el('cpu'+i).textContent='CPU: —';
+  }
+  if(selectedCoin==='ZEPH')renderZephyr(zephyrData);
+  else renderWownero(wowneroData);
+ }
+}
+function updateWowClock(){
+ if(selectedCoin!=="WOW")return;
+ const stamp=wowneroData?.block_timestamp;
+ const seconds=Math.max(0,Math.floor(Date.now()/1000-stamp));
+ el('netinterval').textContent=stamp?Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s ago':'—';
+ el('netinterval').title=stamp?new Date(stamp*1000).toLocaleString():'';
+}
+setInterval(updateWowClock,1000);
+function showOptimusUptime(seconds){el('uptime3').textContent='Uptime: '+(Number.isFinite(seconds)?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m':'—')}
+function renderWownero(data){
+ const d=data||{};
+ const height=d.height?.toLocaleString()??'—';
+ const syncing=d.target>d.height
+  ? height+' / '+d.target.toLocaleString()+' BLOCKS · '+(100*d.height/d.target).toFixed(2)+'%'
+  : 'HEIGHT '+height;
+ const node=d.synced?'WOWNERO NODE SYNCED':d.height==null?'WOWNERO NODE UNAVAILABLE':'SYNCING · '+syncing;
+ const workers=d.workers||[];showOptimusUptime(workers.find(w=>w.host==='192.168.1.208')?.uptime);
+ const rates=[d.local_rate,...['192.168.1.107','192.168.1.167','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.rate)];
+ const temps=[d.temp,...['192.168.1.107','192.168.1.167','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.temp)];
+ el('live-total').textContent=rate(d.rate);
+ el('live-online').textContent=d.rate?rates.filter(Boolean).length+' / 4 WOW MINERS ONLINE':d.mining?'WAITING FOR HASHRATE':'WOW MINERS IDLE';
+ el('netheight').textContent=height;
+ const network=d.difficulty&&d.interval?d.difficulty/d.interval:null;
+ el('netrate').textContent=network?(network/1e6).toFixed(2)+' MH/s (estimate)':'—';
+ updateWowClock();
+ el('netshare').textContent=network&&d.rate?(100*d.rate/network).toFixed(5)+'%':'—';
+ rates.forEach((value,i)=>{
+  el('live-worker'+i).textContent=rate(value);
+  el('cpu'+i).textContent=temps[i]==null?'CPU: —':'CPU: '+temps[i].toFixed(1)+' °C';
+  el('farm'+i).textContent=el('label-m'+i).textContent+' • '+(value?'WOW ONLINE':'WOW NOT VERIFIED');
+ });
+ const odds=(d.probabilities||[]).map(p=>p>0?(p*100).toLocaleString(undefined,{maximumFractionDigits:2})+'%':'—');
+ const label='24H: '+(odds[0]||'—')+' | 7D: '+(odds[1]||'—');
+ ['live-odds','odds'].forEach(id=>el(id).textContent=label);
+ drawHistory(d.history,true);
+ renderSummary(d.summary);
+ const wallet=d.wallet||{};
+ const walletLine=document.createElement('strong');
+ walletLine.textContent=wallet.balance==null?(wallet.status||'Checking wallet…'):
+  'Balance: '+wallet.balance+' WOW';
+ if(wallet.balance!=null){
+  const counts=document.createElement('strong');
+  counts.textContent='Blocks today: '+wallet.blocks_today+' · Total: '+wallet.blocks;
+  walletLine.append(document.createElement('br'),counts);
+ }
+ if(wallet.last_reward){
+  const last=document.createElement('span');
+  last.textContent='Last reward: '+new Date(wallet.last_reward*1000).toLocaleString();
+  el('summary-state').prepend(last,document.createElement('br'));
+ }
+ el('summary-state').prepend(walletLine,document.createElement('br'));
+ el('live-controls').textContent=node+' • '+(d.peers??0)+' PEERS • WOW SETTINGS';
+}
+function renderZephyr(data){
+ const d=data||{}, dollars=value=>value==null?'—':'$'+value.toFixed(4);
+ const probability=value=>value>0?'1 in '+Math.ceil(1/value).toLocaleString():'—';
+ el('live-total').textContent=rate(d.rate);
+ el('live-online').textContent=d.mining_active
+  ? (d.rate_samples>=3?'RECENT MEDIAN · ':'COLLECTING SAMPLES · ')+rate(d.raw_rate)+' REPORTED'
+  : 'NO VERIFIED LOCAL ZEPHYR MINER';
+ el('netheight').textContent=d.height??'—';
+ el('netinterval').textContent=d.interval?d.interval+' s':'—';
+ const net=d.difficulty&&d.interval?d.difficulty/d.interval:null;
+ el('netrate').textContent=net?(net/1e6).toFixed(2)+' MH/s':'—';
+ el('netshare').textContent=net&&d.rate?(100*d.rate/net).toFixed(5)+'%':'—';
+ const p=d.probabilities||[];
+ const odds='24H: '+probability(p[0])+'  |  7D: '+probability(p[1])+'  |  30D: '+probability(p[2]);
+ el('live-odds').textContent=odds;
+ el('odds').textContent=odds;
+ el('live-worker0').textContent=rate(d.rate);
+ el('cpu0').textContent=d.temp==null?'CPU: —':'CPU: '+d.temp.toFixed(1)+' °C';
+ el('farm0').textContent=d.rate?'MEGATRON • ZEPH ONLINE':'MEGATRON • ZEPH IDLE';
+ el('live-controls').textContent=d.error?'ZEPHYR TELEMETRY UNAVAILABLE':
+  (d.synced?'ZEPHYR NODE SYNCED':d.height==null?'ZEPHYR NODE UNAVAILABLE':'ZEPHYR NODE UNSYNCED')+
+  ' • '+(d.peers??0)+' PEERS • WALLET & MINING CONTROLS IN ZEPH WALLET';
+ drawHistory(d.history);
+ const line=document.createElement('div');
+ const value=(n,digits)=>n==null?'—':Number(n).toFixed(digits);
+ const items=[
+  'Reward: '+value(d.reward,6)+' ZEPH · Price: '+dollars(d.price),
+  'Block: '+dollars(d.block_value)+' · Gross/day: '+dollars(d.gross),
+  'Power/day: '+dollars(d.cost)+' · Net/day: '+dollars(d.net),
+  'Expected wait: '+value(d.wait,1)+' d · Blocks/day: '+value(d.expected,7)
+ ];
+ el('summary-state').replaceChildren(...items.map(item=>{
+  const element=line.cloneNode();element.textContent=item;return element;
+ }));
+}
+el('zephyr-wallet').onclick=()=>bridge&&bridge.openZephyrWallet();
+el('wow-settings').onclick=()=>bridge&&bridge.openWowneroSettings();
+el('coin-selector').onchange=()=>{
+ if(!bridge)return;
+ el('coin-selector').disabled=true;
+ bridge.selectCoin(el('coin-selector').value);
+};
 let sirenBuffer = null, playingSiren = null;
 function makeSiren(context){
   const rate = 44100;
@@ -281,10 +459,63 @@ el('install-update').onclick=()=>bridge&&bridge.installUpdate();
 el('restart-update').onclick=()=>bridge&&bridge.restartToUpdate();
 el('settings').onclick=()=>bridge&&bridge.openSettings();
 el('fan-optimizer').onclick=()=>bridge&&bridge.openFanOptimizer();
+let cpuOptimizerRunning=false;
+function cpuOptimizerStatus(payload){
+  const data=JSON.parse(payload);
+  const panel=el('cpu-optimizer-panel');
+  const stage=el('cpu-optimizer-stage');
+  const progress=el('cpu-optimizer-progress');
+  const log=el('cpu-optimizer-log');
+  const action=el('cpu-optimizer-action');
+  panel.hidden=false;
+  if(data.state==='start'){
+    cpuOptimizerRunning=true;
+    log.textContent='';
+    action.disabled=false;
+    progress.textContent='';
+    stage.textContent=data.message;
+  }else if(data.state==='output'){
+    if(action.disabled)return;
+    if(/^(Screening|Finals|Live baseline ·) /.test(data.message)){
+      stage.textContent=data.message;
+      progress.textContent='';
+    }else if(/^(Benchmark running|Live sample |Zephyr \d+ threads ·|[\d.]+% of hashes)/.test(data.message)){
+      progress.textContent=data.message;
+    }else{
+      log.textContent+=data.message+'\n';
+      log.scrollTop=log.scrollHeight;
+    }
+  }else{
+    cpuOptimizerRunning=data.state==='stopping';
+    stage.textContent=data.message;
+    progress.textContent='';
+  }
+  action.textContent=cpuOptimizerRunning?'CANCEL':'CLOSE';
+  action.disabled=data.state==='stopping';
+  el('cpu-optimizer-worker').disabled=cpuOptimizerRunning;
+  el('cpu-optimizer-start').disabled=cpuOptimizerRunning;
+}
+el('cpu-optimizer').onclick=()=>{
+  const panel=el('cpu-optimizer-panel');
+  panel.hidden=false;
+  if(!bridge || cpuOptimizerRunning)return;
+  bridge.cpuOptimizerWorkers(payload=>{
+    const worker=el('cpu-optimizer-worker');
+    const previous=worker.value;
+    while(worker.options.length>2)worker.remove(2);
+    JSON.parse(payload).forEach((name,index)=>worker.add(new Option(name,String(index))));
+    if(Array.from(worker.options).some(option=>option.value===previous))worker.value=previous;
+  });
+};
+el('cpu-optimizer-start').onclick=()=>bridge&&bridge.openCpuOptimizer(el('cpu-optimizer-worker').value);
+el('cpu-optimizer-action').onclick=()=>{
+  if(cpuOptimizerRunning){bridge.cancelCpuOptimizer();}
+  else{el('cpu-optimizer-panel').hidden=true;}
+};
 el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentElement.requestFullscreen();
 el('minimize').onclick=()=>bridge&&bridge.minimize();
 el('close').onclick=()=>bridge&&bridge.closeApp();
 document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();if(bridge)bridge.toggleFullscreen();else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}});
-if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
+if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.coinSelectionChanged.connect(applyCoinSelection);bridge.zephyrTelemetry.connect(payload=>{zephyrData=JSON.parse(payload);if(selectedCoin==="ZEPH")renderZephyr(zephyrData)});bridge.wowneroTelemetry.connect(payload=>{wowneroData=JSON.parse(payload);if(selectedCoin==="WOW")renderWownero(wowneroData)});bridge.coinSelection(applyCoinSelection);bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);bridge.cpuOptimizerStatus.connect(cpuOptimizerStatus);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
 else el('state').textContent='BROWSER PREVIEW ONLY • LAUNCH WITH PYTHON WEBENGINE FOR LIVE DATA';
 </script></body></html>

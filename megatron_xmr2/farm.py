@@ -1,4 +1,4 @@
-"""Read-only XMRig telemetry for the existing three-machine Monero farm."""
+"""Read-only XMRig telemetry for the configured Monero farm."""
 import json
 import shlex
 import subprocess
@@ -8,9 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import urlopen
 
+OPTIMUS = {"name":"OPTIMUS","host":"192.168.1.208","user":"lakeops-1"}
+
 WORKERS = [
     {"name": "DELL 5400", "host": "192.168.1.107", "user": "dan"},
     {"name": "DELL 5420", "host": "192.168.1.167", "user": "dan"},
+    OPTIMUS,
 ]
 
 
@@ -64,7 +67,7 @@ except Exception as e: d['error']=str(e)
 try:
  v=[]
  for h in pathlib.Path('/sys/class/hwmon').glob('hwmon*'):
-  if (h/'name').read_text().strip()=='coretemp':
+  if (h/'name').read_text().strip() in ('coretemp', 'k10temp'):
    v += [int(p.read_text())/1000 for p in h.glob('temp*_input')]
  d['temp']=round(max(v),1) if v else None
 except (OSError,ValueError): pass
@@ -108,18 +111,25 @@ def local():
     return parse("MEGATRON", "localhost", data)
 
 
-def remote(worker):
+def remote(worker, port=18088, algo=None, pool=None):
     host = worker["host"]
     name = worker["name"]
     target = worker["user"] + "@" + host
     args = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
             "-o", "ConnectTimeout=4", "-o", "ConnectionAttempts=1",
-            target, "python3 -c " + shlex.quote(REMOTE_SCRIPT)]
+            target, "python3 -c " + shlex.quote(REMOTE_SCRIPT.replace(":18088/", f":{port}/"))]
     try:
         result = subprocess.run(args, capture_output=True, text=True, timeout=10)
+        if result.returncode and "Bad owner or permissions on /etc/ssh/" in result.stderr:
+            result = subprocess.run([args[0], "-F", "/dev/null", *args[1:]],
+                                    capture_output=True, text=True, timeout=10)
         if result.returncode:
             raise RuntimeError(result.stderr.strip()[:240] or "SSH telemetry failed")
-        return parse(name, host, json.loads(result.stdout))
+        data = json.loads(result.stdout)
+        miner = data.get("miner") or {}
+        if algo and (miner.get("algo") != algo or (miner.get("connection") or {}).get("pool") != pool):
+            data["miner"] = None
+        return parse(name, host, data)
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
         return Reading(name=name, host=host, error=str(exc)[:240])
 
