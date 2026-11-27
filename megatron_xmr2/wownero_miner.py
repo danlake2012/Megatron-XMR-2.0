@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Thread
 
+from .wow_attribution import DaemonForwarder, Listener, LOCAL_PORT
 from .farm import OPTIMUS, local_temp, remote
 from .wownero_daemon import URL, info
 from .wownero_lan import ENDPOINT, WORKERS, WowLan
@@ -85,6 +86,7 @@ def zephyr_active():
 class WowMiner:
     def __init__(self):
         self.process = None
+        self.submit_listener = None
         self.logs = deque(maxlen=80)
         self.lan = WowLan()
         self.wallet_generation = 0
@@ -101,7 +103,7 @@ class WowMiner:
             data = request(API)
         except (OSError, ValueError):
             return None
-        if data.get("algo") != "rx/wow" or (data.get("connection") or {}).get("pool") != WOW_DAEMON:
+        if data.get("algo") != "rx/wow" or (data.get("connection") or {}).get("pool") not in (WOW_DAEMON, f"127.0.0.1:{LOCAL_PORT}"):
             return None
         return data if rate_from(data) is not None else None
 
@@ -157,6 +159,9 @@ class WowMiner:
                     self.logs.append(LONG_HEX.sub("[redacted]", line.strip())[:250])
 
     def stop_unlocked(self):
+        if self.submit_listener is not None:
+            self.submit_listener.close()
+            self.submit_listener = None
         process, self.process = self.process, None
         if process is None or process.poll() is not None:
             return
@@ -169,8 +174,7 @@ class WowMiner:
 
     def stop(self):
         with action_lock():
-            if self.active():
-            self.process.terminate()
+            self.stop_unlocked()
         return "Local Wownero solo miner stopped."
 
     @property
@@ -187,8 +191,7 @@ class WowMiner:
 
     def terminate_on_exit(self):
         self.lock_wallet()
-        if self.active():
-            self.process.terminate()
+        self.stop_unlocked()
 
     def console(self):
         return "\n".join(self.logs.copy()) or "No Wownero miner console entries yet."
@@ -223,8 +226,7 @@ class WowMiner:
             address, conf = wallet_signing_config(wallet, password, software_dir, threads)
             validate_template(address)
             if own:
-                if self.active():
-            self.process.terminate()
+                self.stop_unlocked()
             if local_xmrig_running() or port_open(API_PORT) or zephyr_active():
                 raise RuntimeError("Another local miner started during Wownero preflight.")
             self.logs.clear()
@@ -233,8 +235,7 @@ class WowMiner:
             try:
                 self.process = launch(conf)
             except BaseException:
-                if self.active():
-            self.process.terminate()
+                self.stop_unlocked()
                 raise
             Thread(target=self._collect, args=(self.process.stdout,), daemon=True).start()
             try:
@@ -248,7 +249,6 @@ class WowMiner:
                     return self.summary() is not None
                 wait_until(verify, 60)
             except BaseException:
-                if self.active():
-            self.process.terminate()
+                self.stop_unlocked()
                 raise
         return "Wownero solo mining verified on the local node."

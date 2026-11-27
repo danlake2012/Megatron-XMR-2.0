@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 
+from .wow_attribution import found_by
 from .block_alarm import new_block_rewards
 
 from .zephyr import WalletDigest, WalletSession, launch_wallet_rpc, rpc, secret_fd, transfer_rows, wallet_in_use
@@ -185,6 +186,13 @@ def mining_wallet_summary(unlock, since):
         if type(balance) is not int or balance < 0:
             raise RuntimeError("Wownero returned an unexpected balance.")
         data = rpc(session.url, "get_transfers", {"in": True, "all_accounts": True}, session.opener)
+    def canonical_proof(block_hash):
+        result = request("http://" + WOW_DAEMON + "/json_rpc", {
+            "jsonrpc": "2.0", "id": "winner", "method": "get_block_header_by_hash",
+            "params": {"hash": block_hash, "fill_pow_hash": True},
+        }).get("result", {})
+        return {} if result.get("untrusted") else result.get("block_header", {})
+
     rewards = {}
     for row in data.get("in", []):
         if not (row.get("txid") and row.get("height", 0) > 0 and row.get("amount", 0) > 0
@@ -197,7 +205,7 @@ def mining_wallet_summary(unlock, since):
         if not block.get("miner_tx_hash") or block.get("untrusted"):
             raise RuntimeError("Could not verify Wownero block history.")
         if block["miner_tx_hash"] == row["txid"]:
-            rewards[row["txid"]] = row
+            rewards[row["txid"]] = dict(row, found_by=found_by(block, canonical_proof))
     # The time boundary already excludes historical rewards on first use.
     identity = "WOW:" + address
     new_block_rewards([], identity)
@@ -207,4 +215,7 @@ def mining_wallet_summary(unlock, since):
                        for r in rewards.values() if r.get("timestamp"))
     return {"blocks_today": blocks_today, "balance": f"{balance // ATOMIC}.{balance % ATOMIC:011d}".rstrip("0").rstrip("."),
             "last_reward": max((r.get("timestamp") or 0 for r in rewards.values()), default=None),
+            "history": sorted(({"height": r["height"], "timestamp": r.get("timestamp"),
+                                "found_by": r["found_by"]} for r in rewards.values()),
+                              key=lambda r: r["height"], reverse=True),
             "blocks": len(rewards), "alerts": new_block_rewards(recent, identity)}

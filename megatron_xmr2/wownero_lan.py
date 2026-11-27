@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .farm import remote
+from .wow_attribution import worker_listener
 from .zephyr import port_open, secret_fd, wait_until
 
 PORT = 34571
@@ -84,6 +85,7 @@ class WowLan:
     def __init__(self):
         self.proxy = None
         self.sessions = {}
+        self.listeners = {}
         self.token = None
 
     def active(self):
@@ -126,6 +128,9 @@ class WowLan:
         return session is not None and session.poll() is None
 
     def stop_worker(self, worker):
+        listener = self.listeners.pop(worker["host"], None)
+        if listener is not None:
+            listener.close()
         session = self.sessions.pop(worker["host"], None)
         if session is not None:
             try:
@@ -150,13 +155,19 @@ class WowLan:
         if self.running(worker):
             raise RuntimeError(f"{name}: already connected. Stop this worker before retrying.")
         self.stop_worker(worker)
+        listener = worker_listener(name, self.token, PORT)
+        self.listeners[host] = listener
         args = ["ssh", "-F", "/dev/null", "-T", "-o", "BatchMode=yes",
                 "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=5",
                 "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=5",
-                "-o", "ServerAliveCountMax=2", "-R", f"{ENDPOINT}:{ENDPOINT}",
+                "-o", "ServerAliveCountMax=2", "-R", f"{ENDPOINT}:127.0.0.1:{listener.server_address[1]}",
                 worker["user"] + "@" + worker["host"], "python3 -c " + shlex.quote(WORKER) + " --thermal-guard"]
-        session = subprocess.Popen(args, stdin=subprocess.PIPE,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            session = subprocess.Popen(args, stdin=subprocess.PIPE,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        except BaseException:
+            self.stop_worker(worker)
+            raise
         self.sessions[host] = session
         count = {"192.168.1.107": min(3, threads), OPTIMUS_HOST: 12}.get(worker["host"], threads)
         worker_settings = worker_config(worker["name"], self.token, count)

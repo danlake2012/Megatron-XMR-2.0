@@ -429,10 +429,10 @@ class WebCommandDeck(QMainWindow):
             self.wallet_stats = {"status": "Wallet update unavailable"}
         elif result[0] == self.wownero_miner.wallet_generation:
             data = result[1]
-            self.wallet_stats = {key: data[key] for key in ("balance", "blocks_today", "blocks", "last_reward")}
+            self.wallet_stats = {key: data[key] for key in ("balance", "blocks_today", "blocks", "last_reward", "history")}
             for row in data["alerts"]:
                 amount = Decimal(row["amount"]) / WOW_ATOMIC
-                self.bridge.alarm.emit(f"Wownero block {row['height']:,} found • {amount:f} WOW")
+                self.bridge.alarm.emit(f"Wownero block {row['height']:,} • Found by: {row['found_by']} • {amount:f} WOW")
 
     def poll_wownero(self):
         if self.wownero_job is not None:

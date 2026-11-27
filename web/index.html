@@ -163,6 +163,7 @@ button:hover{background:#185574}
 #coin-view-status{position:absolute;z-index:13;left:25px;top:153px;color:#b5eaf5;background:#041321ef;padding:4px 8px;border-radius:4px;font-size:13px}
 #coin-view-status:empty{display:none}
 #label-m0,#label-m3{top:462px;width:230px;text-align:center}#label-m0{left:95px}#label-m3{left:342px}#portrait0{display:none}#live-worker0,#live-worker3{width:230px;font-size:32px}#live-worker0,#cpu0{left:95px}#live-worker3,#cpu3{left:342px}#cpu0,#cpu3{width:230px}#uptime3{position:absolute;top:625px;left:342px;width:230px;text-align:center;color:#bcefff;z-index:5}#live-farm span{height:27px!important}
+#wow-block-history{margin:auto;max-height:65vh;overflow:auto;padding:18px;background:#071a28;color:#d3efff;border:1px solid #378ba1}#wow-block-history table{border-spacing:16px 6px}#wow-block-history th{text-align:left}#wow-block-history::backdrop{background:#0009}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
 <div id="coin-view-control"><label for="coin-selector">VIEW COIN</label><select id="coin-selector" disabled><option value="XMR">MONERO · XMR</option></select><button id="wow-settings" hidden>WOW SETTINGS</button></div>
@@ -182,6 +183,7 @@ button:hover{background:#185574}
 <defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24ff68" stop-opacity=".48"/><stop offset="1" stop-color="#24ff68" stop-opacity="0"/></linearGradient></defs>
 <path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg><div id="history-scale"></div>
 <div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
+<dialog id="wow-block-history"><h2>Wownero blocks</h2><button type="button" onclick="this.closest('dialog').close()">Close</button><table><thead><tr><th>Height</th><th>Found at</th><th>Found by</th></tr></thead><tbody></tbody></table></dialog>
 <div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h avg H/s: <strong>Collecting data</strong><br>7d avg H/s: <strong>Collecting data</strong><br>30d avg H/s: <strong>Collecting data</strong></div>
 <section id="cpu-optimizer-panel" aria-labelledby="cpu-optimizer-title" hidden>
 <div id="cpu-optimizer-heading"><strong id="cpu-optimizer-title">CPU OPTIMIZER</strong><button id="cpu-optimizer-action">CLOSE</button></div>
@@ -345,7 +347,19 @@ function renderWownero(data){
  if(wallet.balance!=null){
   const counts=document.createElement('strong');
   counts.textContent='Blocks today: '+wallet.blocks_today+' · Total: '+wallet.blocks;
-  walletLine.append(document.createElement('br'),counts);
+  const history=document.createElement('button');
+  history.textContent='Block history';
+  history.onclick=()=>{
+   const dialog=el('wow-block-history'), body=dialog.querySelector('tbody');
+   body.replaceChildren();
+   for(const block of wallet.history||[]){
+    const row=body.insertRow();
+    for(const text of [block.height,block.timestamp?new Date(block.timestamp*1000).toLocaleString():'—',block.found_by||'Unknown'])
+     row.insertCell().textContent=text;
+   }
+   dialog.showModal();
+  };
+  walletLine.append(document.createElement('br'),counts,' ',history);
  }
  if(wallet.last_reward){
   const last=document.createElement('span');
