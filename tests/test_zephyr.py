@@ -129,7 +129,7 @@ class ControlsTests(unittest.TestCase):
              patch.object(zephyr, "running", return_value=True), \
              patch.object(zephyr, "start_transient") as start:
             with self.assertRaisesRegex(RuntimeError, "Another local miner"):
-                self.controls.start_zephyr("ZEPHYR-test", 5, True)
+                self.controls.start_zephyr("ZEPHYR-test", 1, True)
             start.assert_not_called()
 
     def test_failed_miner_verification_rolls_back_zephyr(self):
@@ -144,7 +144,7 @@ class ControlsTests(unittest.TestCase):
              patch.object(zephyr, "wait_until", side_effect=RuntimeError("timeout")), \
              patch.object(zephyr, "stop_native_zephyr") as stop:
             with self.assertRaisesRegex(RuntimeError, "timeout"):
-                self.controls.start_zephyr("ZEPHYR-test", 5, True)
+                self.controls.start_zephyr("ZEPHYR-test", 1, True)
             self.assertEqual(start.call_args.args[0], zephyr.ZEPH_RPC + "/start_mining")
             self.assertIs(start.call_args.args[1]["do_background_mining"], False)
             stop.assert_called_once_with()
