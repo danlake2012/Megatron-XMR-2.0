@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QThreadPool, QTimer
@@ -17,6 +18,13 @@ class P2PoolDialog(QDialog):
         self.directory = self.settings.value("p2pool/dataRoot", str(default), type=str)
         self.job = None
         layout = QVBoxLayout(self)
+        self.start_button = QPushButton("Start Pool")
+        self.start_button.clicked.connect(self.start_pool)
+        layout.addWidget(self.start_button)
+        self.start_status = QLabel()
+        self.start_status.setWordWrap(True)
+        layout.addWidget(self.start_status)
+        self.start_job = None
         self.status = QLabel("Checking local pool…")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -36,6 +44,30 @@ class P2PoolDialog(QDialog):
         self.timer = QTimer(self)
         self.timer.setInterval(10000)
         self.timer.timeout.connect(self.refresh)
+
+    def start_pool(self):
+        self.start_button.setEnabled(False)
+        self.start_status.setText("Starting Lakeops and its four workers…")
+
+        def start():
+            workers = ["lakeops-worker@" + name + ".service" for name in
+                       ("megatron", "dell5400", "dell5420", "optimus")]
+            for units in (["megatron-xmr-node.service"], ["lakeops-p2pool.service"], workers):
+                proc = subprocess.run(["systemctl", "--user", "start", *units],
+                                      capture_output=True, text=True, timeout=120)
+                if proc.returncode:
+                    raise RuntimeError(proc.stderr.strip() or "Service startup failed")
+            return "Startup requested. Watch Stratum connections for all four workers."
+
+        self.start_job = Job(start)
+        self.start_job.signals.done.connect(self.start_finished)
+        QThreadPool.globalInstance().start(self.start_job)
+
+    def start_finished(self, result, error):
+        self.start_job = None
+        self.start_button.setEnabled(True)
+        self.start_status.setText(str(error or result))
+        self.refresh()
 
     def choose_directory(self):
         directory = QFileDialog.getExistingDirectory(self, "Select P2Pool data API folder", self.directory)
