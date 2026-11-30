@@ -15,6 +15,7 @@ TEMP_MARGIN = 5
 class PoolOptimizer(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName("optimizer")
         self.settings = QSettings("Lakeops", "Megatron")
         self.readings = []
         self.connected = set()
@@ -25,16 +26,22 @@ class PoolOptimizer(QWidget):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
         layout.addLayout(grid)
         for col, heading in enumerate(("Worker", "H/s", "Wall W", "H/s/W", "CPU °C", "Usual °C", "Thermal status")):
-            grid.addWidget(QLabel(heading), 0, col)
+            header = QLabel(heading)
+            grid.setColumnMinimumWidth(col, header.sizeHint().width())
+            grid.addWidget(header, 0, col)
         for i, (name, normal) in enumerate(BASELINES.items(), 1):
             watts = self.number(name + "/watts", 0, 2000, 0)
             watts.setSpecialValueText("Unset")
             baseline = self.number(name + "/baseline", 1, 110, normal)
             rate, efficiency, temp, status = (QLabel("—") for _ in range(4))
             for col, widget in enumerate((QLabel(name), rate, watts, efficiency, temp, baseline, status)):
+                widget.setMinimumHeight(max(30, widget.sizeHint().height()))
                 grid.addWidget(widget, i, col)
+            grid.setColumnMinimumWidth(6, status.fontMetrics().horizontalAdvance("No live data") + 12)
             self.rows[name] = rate, watts, efficiency, temp, baseline, status
         self.interval = QSpinBox()
         self.interval.setRange(5, 120)
@@ -55,6 +62,7 @@ class PoolOptimizer(QWidget):
         info.setWordWrap(True)
         layout.addWidget(info)
         layout.addStretch()
+        self.setMinimumWidth(grid.sizeHint().width() + 48)
 
     def number(self, key, low, high, default):
         box = QDoubleSpinBox()

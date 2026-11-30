@@ -2,7 +2,7 @@ import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QThreadPool, QTimer
-from PySide6.QtWidgets import QDialog, QFileDialog, QFormLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget, QTextBrowser
+from PySide6.QtWidgets import QDialog, QFileDialog, QFormLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget, QTextBrowser, QScrollArea
 
 from .pool_optimizer import PoolOptimizer
 from .p2pool import snapshot
@@ -13,7 +13,21 @@ class P2PoolDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle("MEGATRON • Lakeops P2Pool")
-        self.setMinimumWidth(440)
+        area = self.screen().availableGeometry()
+        self.resize(min(900, int(area.width() * .9)), min(590, int(area.height() * .85)))
+        self.setSizeGripEnabled(True)
+        self.setStyleSheet("""
+            QDialog, QTabWidget::pane, QScrollArea, QWidget#optimizer {
+                background: #081c2a; color: #d5edf4;
+            }
+            QLabel, QTextBrowser { color: #d5edf4; }
+            QTabBar::tab, QPushButton, QSpinBox, QDoubleSpinBox, QTextBrowser {
+                background: #103044; color: #d5edf4; padding: 5px;
+                border: 1px solid #396073; border-radius: 3px;
+            }
+            QTabBar::tab:selected, QPushButton:hover { background: #14506a; }
+            QSpinBox:focus, QDoubleSpinBox:focus { border-color: #53d9ef; }
+        """)
         self.settings = QSettings("Lakeops", "Megatron")
         default = Path.home() / ".local/share/megatron-xmr2/p2pool"
         self.directory = self.settings.value("p2pool/dataRoot", str(default), type=str)
@@ -24,7 +38,10 @@ class P2PoolDialog(QDialog):
         layout = QVBoxLayout(pool)
         tabs.addTab(pool, "Pool")
         self.optimizer = PoolOptimizer()
-        tabs.addTab(self.optimizer, "Private Pool Optimizer")
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.optimizer)
+        tabs.addTab(scroll, "Private Pool Optimizer")
         checklist = QTextBrowser()
         guide = Path(__file__).resolve().parents[1] / "profiles/lakeops/README.md"
         try:
