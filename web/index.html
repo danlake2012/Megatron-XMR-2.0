@@ -166,7 +166,7 @@ button:hover{background:#185574}
 #wow-block-history{margin:auto;max-height:65vh;overflow:auto;padding:18px;background:#071a28;color:#d3efff;border:1px solid #378ba1}#wow-block-history table{border-spacing:16px 6px}#wow-block-history th{text-align:left}#wow-block-history::backdrop{background:#0009}
 </style></head><body>
 <main id="deck"><h1>MEGATRON XMR 2.0</h1><div class="sub">MONERO MINING • STARSHIP COMMAND CENTER</div><div class="bar"></div>
-<div id="coin-view-control"><label for="coin-selector">VIEW COIN</label><select id="coin-selector" disabled><option value="XMR">MONERO · XMR</option></select><button id="wow-settings" hidden>WOW SETTINGS</button></div>
+<div id="coin-view-control"><label for="coin-selector">VIEW COIN</label><select id="coin-selector" disabled><option value="XMR">MONERO · XMR</option></select><button id="wow-settings" hidden>WOW SETTINGS</button><button id="p2pool-view" disabled>LAKEOPS P2POOL</button></div>
 <div id="coin-view-status" role="status"></div>
 <div class="toolbar"><button id="settings">⚙ SETTINGS</button><button id="zephyr-wallet">ZEPH WALLET</button><button id="fan-optimizer" title="Open Fan Optimizer">✦ FAN OPTIMIZER</button><button id="cpu-optimizer" title="Run CPU Optimizer and show progress">CPU OPTIMIZER</button><button id="check-update">CHECK UPDATE</button><button id="install-update" disabled>UPDATE</button><button id="restart-update" disabled>RESTART TO UPDATE</button><button id="fullscreen">⛶ FULLSCREEN</button><button id="minimize">—</button><button id="close">×</button></div>
 <section class="glass hash"><div class="big" id="total">CONNECTING…</div><div class="small" id="online">WAITING FOR VERIFIED TELEMETRY</div></section>
@@ -405,6 +405,7 @@ function renderZephyr(data){
  }));
 }
 el('zephyr-wallet').onclick=()=>bridge&&bridge.openZephyrWallet();
+el('p2pool-view').onclick=()=>bridge&&bridge.openP2Pool();
 el('wow-settings').onclick=()=>bridge&&bridge.openWowneroSettings();
 el('coin-selector').onchange=()=>{
  if(!bridge)return;
@@ -530,6 +531,6 @@ el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentE
 el('minimize').onclick=()=>bridge&&bridge.minimize();
 el('close').onclick=()=>bridge&&bridge.closeApp();
 document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();if(bridge)bridge.toggleFullscreen();else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}});
-if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.coinSelectionChanged.connect(applyCoinSelection);bridge.zephyrTelemetry.connect(payload=>{zephyrData=JSON.parse(payload);if(selectedCoin==="ZEPH")renderZephyr(zephyrData)});bridge.wowneroTelemetry.connect(payload=>{wowneroData=JSON.parse(payload);if(selectedCoin==="WOW")renderWownero(wowneroData)});bridge.coinSelection(applyCoinSelection);bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);bridge.cpuOptimizerStatus.connect(cpuOptimizerStatus);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
+if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;el("p2pool-view").disabled=!bridge.openP2Pool;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.coinSelectionChanged.connect(applyCoinSelection);bridge.zephyrTelemetry.connect(payload=>{zephyrData=JSON.parse(payload);if(selectedCoin==="ZEPH")renderZephyr(zephyrData)});bridge.wowneroTelemetry.connect(payload=>{wowneroData=JSON.parse(payload);if(selectedCoin==="WOW")renderWownero(wowneroData)});bridge.coinSelection(applyCoinSelection);bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);bridge.cpuOptimizerStatus.connect(cpuOptimizerStatus);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
 else el('state').textContent='BROWSER PREVIEW ONLY • LAUNCH WITH PYTHON WEBENGINE FOR LIVE DATA';
 </script></body></html>

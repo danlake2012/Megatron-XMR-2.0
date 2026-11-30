@@ -57,6 +57,7 @@ class Bridge(QObject):
     def __init__(self,window):
         super().__init__()
         self.window=window
+        self.pool_view = None
 
     @Slot(result=str)
     def coinSelection(self):
@@ -76,6 +77,15 @@ class Bridge(QObject):
             self.window.poll_zephyr()
         elif selection.selected == "WOW":
             self.window.poll_wownero()
+
+    @Slot()
+    def openP2Pool(self):
+        from .p2pool_dialog import P2PoolDialog
+        if self.pool_view is None:
+            self.pool_view = P2PoolDialog(self.window)
+        self.pool_view.show()
+        self.pool_view.raise_()
+        self.pool_view.activateWindow()
 
     @Slot()
     def openWowneroSettings(self):
