@@ -1,0 +1,77 @@
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, QThreadPool, QTimer
+from PySide6.QtWidgets import QDialog, QFileDialog, QFormLayout, QLabel, QPushButton, QVBoxLayout
+
+from .p2pool import snapshot
+from .zephyr_dialog import Job
+
+
+class P2PoolDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("MEGATRON • Lakeops P2Pool")
+        self.setMinimumWidth(440)
+        self.settings = QSettings("Lakeops", "Megatron")
+        default = Path.home() / ".local/share/megatron-xmr2/p2pool"
+        self.directory = self.settings.value("p2pool/dataRoot", str(default), type=str)
+        self.job = None
+        layout = QVBoxLayout(self)
+        self.status = QLabel("Checking local pool…")
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        form = QFormLayout()
+        self.fields = {}
+        for key, title in (("node", "Monero node"), ("connections", "Stratum connections"),
+                           ("hashrate_15m", "Pool-side estimate · 15 min"),
+                           ("total_stratum_shares", "Stratum shares"),
+                           ("shares_found", "P2Pool sidechain shares found")):
+            self.fields[key] = QLabel("—")
+            form.addRow(title, self.fields[key])
+        layout.addLayout(form)
+        self.folder = QPushButton("Choose data API folder…")
+        self.folder.setToolTip(self.directory)
+        self.folder.clicked.connect(self.choose_directory)
+        layout.addWidget(self.folder)
+        self.timer = QTimer(self)
+        self.timer.setInterval(10000)
+        self.timer.timeout.connect(self.refresh)
+
+    def choose_directory(self):
+        directory = QFileDialog.getExistingDirectory(self, "Select P2Pool data API folder", self.directory)
+        if directory:
+            self.directory = directory
+            self.settings.setValue("p2pool/dataRoot", directory)
+            self.folder.setToolTip(directory)
+            self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.timer.start()
+        self.refresh()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def refresh(self):
+        if self.job is not None:
+            return
+        directory = self.directory
+        self.job = Job(lambda: (directory, snapshot(directory)))
+        self.job.signals.done.connect(self.received)
+        QThreadPool.globalInstance().start(self.job)
+
+    def received(self, result, error):
+        self.job = None
+        if result and result[0] != self.directory:
+            self.refresh()
+            return
+        data = result[1] if result else {}
+        self.status.setText(data.get("status", "Telemetry unavailable"))
+        self.fields["node"].setText(data.get("node", "Unavailable"))
+        for key, field in self.fields.items():
+            if key == "node":
+                continue
+            value = data.get("stats", {}).get(key)
+            field.setText("—" if value is None else f"{value:,.0f}" + (" H/s" if key == "hashrate_15m" else ""))

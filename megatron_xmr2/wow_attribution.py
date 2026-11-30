@@ -192,7 +192,6 @@ class DaemonForwarder(BaseHTTPRequestHandler):
                 self.send_header("Content-Type","application/json")
                 self.send_header("Content-Length",str(len(data)))
                 self.end_headers()
-                self.wfile.write(data)
                 if blob and response.status == 200:
                     try:
                         reply = json.loads(data)
@@ -200,6 +199,7 @@ class DaemonForwarder(BaseHTTPRequestHandler):
                             record("blob",hashlib.sha256(blob).hexdigest(),"MEGATRON")
                     except (OSError, ValueError, AttributeError, sqlite3.Error):
                         pass
+                self.wfile.write(data)
         except (OSError,ValueError,KeyError,IndexError,TypeError,http.client.HTTPException):
             self.send_error(502)
 
