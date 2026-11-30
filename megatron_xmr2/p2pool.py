@@ -34,6 +34,11 @@ def snapshot(directory):
             value = data.get(key)
             if type(value) in (int, float) and math.isfinite(value) and value >= 0:
                 result["stats"][key] = value
+        workers = data.get("workers", [])
+        if isinstance(workers, list):
+            # Local Stratum API encodes endpoint, uptime, difficulty, rate, name.
+            result["workers"] = [parts[4] for row in workers if isinstance(row, str)
+                                 and len(parts := row.split(",", 4)) == 5]
         result["status"] = "Receiving local pool data"
     except FileNotFoundError:
         result["status"] = "Awaiting P2Pool · select the data API folder of your running node."

@@ -2,8 +2,9 @@ import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QThreadPool, QTimer
-from PySide6.QtWidgets import QDialog, QFileDialog, QFormLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QFormLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget, QTextBrowser
 
+from .pool_optimizer import PoolOptimizer
 from .p2pool import snapshot
 from .zephyr_dialog import Job
 
@@ -17,7 +18,20 @@ class P2PoolDialog(QDialog):
         default = Path.home() / ".local/share/megatron-xmr2/p2pool"
         self.directory = self.settings.value("p2pool/dataRoot", str(default), type=str)
         self.job = None
-        layout = QVBoxLayout(self)
+        tabs = QTabWidget()
+        QVBoxLayout(self).addWidget(tabs)
+        pool = QWidget()
+        layout = QVBoxLayout(pool)
+        tabs.addTab(pool, "Pool")
+        self.optimizer = PoolOptimizer()
+        tabs.addTab(self.optimizer, "Private Pool Optimizer")
+        checklist = QTextBrowser()
+        guide = Path(__file__).resolve().parents[1] / "profiles/lakeops/README.md"
+        try:
+            checklist.setMarkdown(guide.read_text())
+        except OSError:
+            checklist.setPlainText("Local setup guide unavailable.")
+        tabs.addTab(checklist, "Linux checklist")
         self.start_button = QPushButton("Start Pool")
         self.start_button.clicked.connect(self.start_pool)
         layout.addWidget(self.start_button)
@@ -100,6 +114,7 @@ class P2PoolDialog(QDialog):
             self.refresh()
             return
         data = result[1] if result else {}
+        self.optimizer.update_report(getattr(self.parent(), "pool_readings", []), data.get("workers", []))
         self.status.setText(data.get("status", "Telemetry unavailable"))
         self.fields["node"].setText(data.get("node", "Unavailable"))
         for key, field in self.fields.items():

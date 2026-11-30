@@ -506,6 +506,7 @@ class WebCommandDeck(QMainWindow):
         self.bridge.telemetry.emit(json.dumps({"error":message,"verified":False}))
 
     def received(self,readings,node,wallet):
+        self.pool_readings = readings
         self.pending=False
         self.active_job=None
         now=time.time()

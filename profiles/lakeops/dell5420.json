@@ -1,0 +1,68 @@
+{
+  "autosave": false,
+  "http": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 18088,
+    "restricted": true
+  },
+  "cpu": {
+    "enabled": true,
+    "asm": true,
+    "priority": 5,
+    "yield": true,
+    "huge-pages": true,
+    "rx": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "rx/0": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "rx/2": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "randomx": {
+    "mode": "auto",
+    "1gb-pages": false,
+    "rdmsr": false,
+    "wrmsr": false,
+    "numa": true,
+    "cache_qos": false
+  },
+  "cuda": {
+    "enabled": false
+  },
+  "opencl": {
+    "enabled": false
+  },
+  "pools": [
+    {
+      "url": "127.0.0.1:34333",
+      "user": "DELL 5420",
+      "pass": "x",
+      "keepalive": true
+    }
+  ]
+}
