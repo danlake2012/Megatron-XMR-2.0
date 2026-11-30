@@ -17,7 +17,7 @@ class P2PoolDialog(QDialog):
         self.resize(min(900, int(area.width() * .9)), min(590, int(area.height() * .85)))
         self.setSizeGripEnabled(True)
         self.setStyleSheet("""
-            QDialog, QTabWidget::pane, QScrollArea, QWidget#optimizer {
+            QDialog, QTabWidget::pane, QScrollArea, QWidget#optimizer, QWidget#poolStatusPage {
                 background: #081c2a; color: #d5edf4;
             }
             QLabel, QTextBrowser { color: #d5edf4; }
@@ -35,6 +35,7 @@ class P2PoolDialog(QDialog):
         tabs = QTabWidget()
         QVBoxLayout(self).addWidget(tabs)
         pool = QWidget()
+        pool.setObjectName("poolStatusPage")
         layout = QVBoxLayout(pool)
         tabs.addTab(pool, "Pool")
         self.optimizer = PoolOptimizer()
