@@ -12,7 +12,7 @@ OPTIMUS = {"name":"OPTIMUS","host":"192.168.1.208","user":"lakeops-1"}
 
 WORKERS = [
     {"name": "DELL 5400", "host": "192.168.1.107", "user": "dan"},
-    {"name": "DELL 5420", "host": "192.168.1.167", "user": "dan"},
+    {"name": "DELL 5420", "host": "192.168.1.209", "user": "dan"},
     OPTIMUS,
 ]
 

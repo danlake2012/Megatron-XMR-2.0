@@ -14,7 +14,7 @@ from .zephyr import port_open, secret_fd, wait_until
 
 PORT = 34571
 ENDPOINT = f"127.0.0.1:{PORT}"
-DELLS = {"192.168.1.107", "192.168.1.167"}
+DELLS = {"192.168.1.107", "192.168.1.209"}
 OPTIMUS_HOST = "192.168.1.208"
 WORKERS = DELLS | {OPTIMUS_HOST}
 PROXY = Path.home() / ".local/share/megatron-xmr2/xmrig-proxy"

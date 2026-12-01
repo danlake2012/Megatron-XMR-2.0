@@ -326,8 +326,8 @@ function renderWownero(data){
   : 'HEIGHT '+height;
  const node=d.synced?'WOWNERO NODE SYNCED':d.height==null?'WOWNERO NODE UNAVAILABLE':'SYNCING · '+syncing;
  const workers=d.workers||[];showOptimusUptime(workers.find(w=>w.host==='192.168.1.208')?.uptime);
- const rates=[d.local_rate,...['192.168.1.107','192.168.1.167','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.rate)];
- const temps=[d.temp,...['192.168.1.107','192.168.1.167','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.temp)];
+ const rates=[d.local_rate,...['192.168.1.107','192.168.1.209','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.rate)];
+ const temps=[d.temp,...['192.168.1.107','192.168.1.209','192.168.1.208'].map(host=>workers.find(w=>w.host===host)?.temp)];
  el('live-total').textContent=rate(d.rate);
  el('live-online').textContent=d.rate?rates.filter(Boolean).length+' / 4 WOW MINERS ONLINE':d.mining?'WAITING FOR HASHRATE':'WOW MINERS IDLE';
  el('netheight').textContent=height;
