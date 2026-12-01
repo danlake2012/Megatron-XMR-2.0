@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QMainWindow, QPushButton, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from .nano_gauges import PayoutGauges
 from .nano_observer import ORIGIN, WALLET, snapshot, weights
 
 
@@ -69,22 +70,6 @@ def table(headers, rows):
     head = "".join(f"<th>{escape(header)}</th>" for header in headers)
     body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
     return f'<table width="100%" cellspacing="2" cellpadding="7"><tr>{head}</tr>{body}</table>'
-
-
-def timeline(rows, tip, depth, window=None):
-    if rows is None:
-        return "<p>Activity data is temporarily unavailable.</p>"
-    cells = [0] * 30
-    for row in rows:
-        age = tip - row["side_height"]
-        if 0 <= age < depth:
-            cells[29 - age * 30 // depth] += 1
-    boundary = 29 - (window - 1) * 30 // depth if window and window < depth else None
-    strips = "".join(
-        f'<td width="3%" align="center" bgcolor="{"#317452" if count else "#152e23"}">{("│ " if index == boundary else "") + str(count or "·")}</td>'
-        for index, count in enumerate(cells)
-    )
-    return f'<table width="100%" cellspacing="3" cellpadding="4"><tr>{strips}</tr></table>'
 
 
 class Signals(QObject):
@@ -159,7 +144,10 @@ class ObserverTab(QWidget):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
 
+        self.gauges = PayoutGauges()
+        layout.addWidget(self.gauges)
         self.tabs = QTabWidget()
+        self.tabs.currentChanged.connect(lambda index: self.gauges.setVisible(index == 0))
         self.views = {}
         for name in ("Overview", "Shares", "Payouts", "Blocks found", "Likely sweeps"):
             view = QTextBrowser()
@@ -216,6 +204,7 @@ class ObserverTab(QWidget):
             return
         if address != self.loaded_address:
             self.data = None
+            self.gauges.set_snapshot(None)
             for view in self.views.values():
                 view.clear()
         self.loaded_address = address
@@ -233,6 +222,9 @@ class ObserverTab(QWidget):
             self.status.setText(f"{prefix} {error}")
             return
         self.data = data
+        side = data["chain"]["sidechain"]
+        counts = weights(data["positions"], side["height"], side["window_size"], side["uncle_penalty"]) if data["positions"] is not None else None
+        self.gauges.set_snapshot(data, counts)
         unavailable = [name for name in ("positions", "shares", "orphans", "blocks", "payouts", "sweeps") if data[name] is None]
         status = f"Updated {when(time.time())} · Nano P2Pool"
         if unavailable:
@@ -273,7 +265,7 @@ class ObserverTab(QWidget):
                     denominator = daily_denominator if index else total_weight
                     ratio = weight / denominator
                     reward_weight = total_weight if index == 0 else daily_weight
-                    reward = reward_weight * (weight * main["base_reward"] // reward_weight) // main["next_difficulty"]
+                    reward = weight * main["base_reward"] // total_weight if index == 0 else reward_weight * (weight * main["base_reward"] // reward_weight) // main["next_difficulty"]
                     if not totals[0][2]:
                         reward = 0
                     rows.append((period, number(blocks), number(uncles), hashrate(ratio * side["difficulty"] / side["block_time"]), f"{ratio:.3%}", xmr(reward)))
@@ -299,18 +291,9 @@ class ObserverTab(QWidget):
             tip_info += f'<p>Last share software · {latest_software} &nbsp; | &nbsp; Current P2Pool release · {escape(release or "—")}</p>'
         if not miner.get("last_share_timestamp"):
             tip_info += f'<p>No shares have been reported for this wallet. {link("/miner/" + address, "Open average share time and connectivity tools")}</p>'
-        chart = ""
-        for label, size in (("Payout window", window), ("Daily window", depth)):
-            chart += f"<h3>{label}</h3>"
-            for title, rows in (
-                ("Shares", [row for row in positions if not is_uncle(row)] if positions is not None else None),
-                ("Uncles", [row for row in positions if is_uncle(row)] if positions is not None else None),
-            ):
-                chart += f"<p>{title}</p>" + timeline(rows, tip, size, window)
-        chart += "<p>Payouts in daily window</p>" + timeline(data["payouts"], tip, depth, window)
-        self.display("Overview", f"<h2>Wallet overview</h2>{wallet_info}{tip_info}{stats}<h2>Share positions</h2>"
-                     "<p>Oldest on the left, newest on the right. Each cell shows an event count. The vertical marker in the daily view shows where the payout window starts. "
-                     "Shares in the current window are eligible for rewards when the pool finds a Monero block.</p>" + chart)
+        self.display("Overview", "<p>When Nano finds a Monero block, every eligible share earns a portion. "
+                     "When the oldest share expires, younger shares can still earn.</p>"
+                     f"{stats}<h2>Wallet overview</h2>{wallet_info}{tip_info}")
         self.show_history(data, address, self.rate.value() * self.unit.currentData() or estimated_rate)
 
     def show_history(self, data, address, rate):
