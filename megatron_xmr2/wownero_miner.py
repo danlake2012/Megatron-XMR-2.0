@@ -196,6 +196,29 @@ class WowMiner:
     def console(self):
         return "\n".join(self.logs.copy()) or "No Wownero miner console entries yet."
 
+    def start_all(self, unlock, threads, workers):
+        targets = [worker for worker in workers if worker["host"] in WORKERS]
+        missing = [worker for worker in targets if not self.lan.running(worker)]
+        local_running = self.active()
+        if local_running and not missing:
+            return "All configured Wownero miners are already running."
+        if not unlock and (not local_running or not self.lan.active()):
+            raise RuntimeError("Open your WOW wallet, then select Start all miners.")
+        if not ready(info()):
+            raise RuntimeError("Wait for the Wownero node to synchronize, then retry.")
+        results = []
+        if not local_running:
+            results.append(self.start(*unlock, threads))
+        for worker in missing:
+            try:
+                if self.lan.active():
+                    results.append(self.lan.connect_worker(worker))
+                else:
+                    results.append(self.start_dells(*unlock, [worker]))
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                results.append(f"{worker['name']} failed: {error}")
+        return " ".join(results)
+
     def start_dells(self, wallet, password, software, workers):
         with action_lock():
             if not ready(info()):

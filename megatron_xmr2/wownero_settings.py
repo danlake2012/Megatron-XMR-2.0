@@ -68,6 +68,7 @@ class WowneroSettings(QDialog):
 
         mining_controls = QHBoxLayout()
         self.wallet_button = self.add_action(mining_controls, "Open wallet…", self.wallet_action)
+        self.add_action(mining_controls, "Start all miners", self.start_all)
         self.mine_button = self.add_action(mining_controls, "Start solo mining…", self.toggle_mining)
         layout.addLayout(mining_controls)
         self.worker_buttons = []
@@ -299,6 +300,12 @@ class WowneroSettings(QDialog):
         else:
             wallet, password, software = self.miner.wallet_unlock
             self.run(lambda: self.miner.start_dells(wallet, password, software, [worker]), self.status.setText)
+
+    def start_all(self):
+        threads = self.threads.value()
+        unlock = self.miner.wallet_unlock
+        self.run(lambda: self.miner.start_all(unlock, threads, self.workers), self.status.setText)
+        self.status.setText("Starting missing Wownero miners…")
 
     def mining_action(self, restart):
         if self.miner.wallet_unlock is None:
