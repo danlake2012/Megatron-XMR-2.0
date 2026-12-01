@@ -12,6 +12,7 @@ from .farm import collect, read_config
 from .updater import GitUpdate
 from .block_alarm import check_rewards, new_block_rewards
 from .settings import SettingsDialog
+from .nano_observer_tab import ObserverDeck
 from PySide6.QtWidgets import QMessageBox
 import subprocess
 import wave
@@ -340,6 +341,11 @@ class CommandDeck(QMainWindow):
         self.escape_shortcut=QShortcut(QKeySequence("Escape"),self)
         self.escape_shortcut.activated.connect(self.leave_fullscreen)
         base.addLayout(top)
+        command_page=QWidget()
+        base.addWidget(ObserverDeck(command_page, (self.config.get("wallet_rpc") or {}).get("address", "")), 1)
+        base=QVBoxLayout(command_page)
+        base.setContentsMargins(0, 0, 0, 0)
+        base.setSpacing(13)
 
 
         # Bridge instrumentation: compact side telemetry and a dominant animated core.

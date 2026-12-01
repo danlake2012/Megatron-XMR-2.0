@@ -23,6 +23,7 @@ from .zephyr_dialog import Job, ZephyrDialog
 from .zephyr_telemetry import ZephyrTelemetry
 from .block_alarm import check_rewards, new_block_rewards
 from .settings import SettingsDialog
+from .nano_observer_tab import ObserverDeck
 
 
 class WorkerSignals(QObject):
@@ -195,7 +196,7 @@ class WebCommandDeck(QMainWindow):
         self.active_job=None
         self.pool=QThreadPool.globalInstance()
         self.web=QWebEngineView(self)
-        self.setCentralWidget(self.web)
+        self.setCentralWidget(ObserverDeck(self.web, (self.config.get("wallet_rpc") or {}).get("address", "")))
         self.bridge=Bridge(self)
         self.bridge.alarm.connect(self.reward_popup)
         self.channel=QWebChannel(self.web.page())
