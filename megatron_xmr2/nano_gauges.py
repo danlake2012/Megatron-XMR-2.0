@@ -1,4 +1,6 @@
 """Local instruments for the Nano payout window."""
+from .nano_observer import usd_estimate
+
 import math
 import time
 
@@ -12,6 +14,7 @@ class PayoutGauges(QWidget):
         super().__init__()
         self.setMinimumHeight(155)
         self.setAccessibleName("Nano payout eligibility and next share expiry estimate")
+        self.quote = None
         self.received = None
         self.share_count = None
         self.payout = None
@@ -22,6 +25,7 @@ class PayoutGauges(QWidget):
         self.clock.start()
 
     def set_snapshot(self, data, counts=None):
+        self.quote = data.get("usd_quote") if data else None
         self.received = time.monotonic()
         self.share_count = self.payout = None
         self.remaining = self.duration = self.block_wait = 0
@@ -70,7 +74,7 @@ class PayoutGauges(QWidget):
         status = ("Eligible for payout" if self.share_count else "Waiting for a share") if fresh else "Awaiting fresh data"
         label(170,18,290,35,status,23,"#a6e7b7")
         label(170,55,290,29,f"{self.share_count} active shares" if fresh else "—",16,"#e1eee4")
-        value = f"{self.payout:.6f} XMR" if fresh and self.payout is not None else "—"
-        label(170,87,290,30,value,22,"#f9d886")
+        value = f"{self.payout:.6f} XMR · {usd_estimate(self.payout, self.quote)}" if fresh and self.payout is not None else "—"
+        label(170,87,290,30,value,16,"#f9d886")
         label(170,122,290,21,"Estimated if Nano finds a block now",13,"#c7dfcf")
         p.end()

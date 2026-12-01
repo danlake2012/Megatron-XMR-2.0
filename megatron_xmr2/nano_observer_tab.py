@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from .nano_gauges import PayoutGauges
-from .nano_observer import ORIGIN, WALLET, snapshot, weights
+from .nano_observer import ORIGIN, WALLET, snapshot, usd_estimate, weights
 
 
 def link(path, title):
@@ -268,8 +268,12 @@ class ObserverTab(QWidget):
                     reward = weight * main["base_reward"] // total_weight if index == 0 else reward_weight * (weight * main["base_reward"] // reward_weight) // main["next_difficulty"]
                     if not totals[0][2]:
                         reward = 0
-                    rows.append((period, number(blocks), number(uncles), hashrate(ratio * side["difficulty"] / side["block_time"]), f"{ratio:.3%}", xmr(reward)))
+                    rows.append((period, number(blocks), number(uncles), hashrate(ratio * side["difficulty"] / side["block_time"]), f"{ratio:.3%}", f"{xmr(reward)} · {usd_estimate(reward / 1e12, data.get('usd_quote'))}"))
                 stats = table(("Period", "Shares", "Uncles", "Estimated hashrate", "Pool share", "Estimated reward"), rows)
+
+        quote = data.get("usd_quote")
+        if quote:
+            stats += f'<p>USD estimates use CoinGecko · ${quote["price"]:,.2f}/XMR · {when(quote["time"])}</p>'
 
         counts = miner.get("shares", [])
         historical = "—"

@@ -17,11 +17,31 @@ def get(path):
         return json.load(response)
 
 
+def xmr_usd_quote():
+    url = "https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd&include_last_updated_at=true"
+    try:
+        with urlopen(url, timeout=4) as response:
+            quote = json.load(response)["monero"]
+        price, stamp = float(quote["usd"]), int(quote["last_updated_at"])
+        if math.isfinite(price) and price > 0 and -60 <= time.time() - stamp <= 3600:
+            return {"price": price, "time": stamp}
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        pass
+    return None
+
+
+def usd_estimate(amount, quote):
+    if quote is None or time.time() - quote["time"] > 3600:
+        return "USD unavailable"
+    return f"≈ ${amount * quote['price']:,.2f}"
+
+
 def snapshot(address):
     if not WALLET.fullmatch(address):
         raise ValueError("Enter a 95-character Monero primary address or subaddress.")
 
     with ThreadPoolExecutor(max_workers=6) as pool:
+        price_request = pool.submit(xmr_usd_quote)
         pool_request = pool.submit(get, "pool_info")
         try:
             miner = get(f"miner_info/{address}?shareEstimates")
@@ -53,7 +73,7 @@ def snapshot(address):
                 except (OSError, ValueError):
                     lists[key] = None
 
-    return {"miner": miner, "chain": chain, "depth": depth, **lists}
+    return {"usd_quote": price_request.result(), "miner": miner, "chain": chain, "depth": depth, **lists}
 
 
 def weights(shares, tip, depth, penalty):
