@@ -16,6 +16,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from .farm import collect, read_config
 from .coin_manager import CoinSelection
+from .wow_price import WowPrice
 from .wownero_miner import WowMiner
 from .wownero_wallet import ATOMIC as WOW_ATOMIC, mining_wallet_summary
 from .zephyr_dialog import Job, ZephyrDialog
@@ -160,6 +161,7 @@ class WebCommandDeck(QMainWindow):
         self.wallet_stats = {}
         self.wallet_session = None
         self.reward_since = int(time.time())
+        self.wow_price = WowPrice()
         self.reward_poll_at = 0
         self.reward_job = None
         self.wownero_job = None
@@ -447,7 +449,12 @@ class WebCommandDeck(QMainWindow):
     def poll_wownero(self):
         if self.wownero_job is not None:
             return
-        job = Job(lambda: self.wownero_miner.telemetry(self.config["workers"]))
+        def collect_wow():
+            data = self.wownero_miner.telemetry(self.config["workers"])
+            data["price_quote"] = self.wow_price.current()
+            return data
+
+        job = Job(collect_wow)
         job.signals.done.connect(self.wownero_received)
         self.wownero_job = job
         self.pool.start(job)

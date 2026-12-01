@@ -90,7 +90,10 @@ button:hover{background:#185574}
 .live-worker{top:515px}
 #history-state{position:absolute;left:92px;top:872px;width:425px;text-align:center;color:#b9dbe8;font-size:17px;z-index:5}
 #summary-state{position:absolute;left:1385px;top:854px;width:430px;text-align:center;color:#b9dbe8;font-size:18px;line-height:1.65;z-index:5}
-#summary-state.wow-summary{left:1412px;top:814px;width:438px;font-size:16px;line-height:21px;font-variant-numeric:tabular-nums}
+#summary-state.wow-summary{left:1412px;top:814px;width:438px;font-size:16px;line-height:19px;font-variant-numeric:tabular-nums}
+#wow-history-button{position:absolute;left:995px;top:925px;width:330px;height:62px;z-index:6;background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 1px 4px #460000}
+#wow-history-button:hover,#wow-history-button:focus-visible{background:#ff675722;outline:2px solid #ffc8c2}
+#wow-history-button[hidden]{display:none}
 #summary-state strong{color:#8dffac}
 #live-controls{top:890px}
 
@@ -183,6 +186,7 @@ button:hover{background:#185574}
 <defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24ff68" stop-opacity=".48"/><stop offset="1" stop-color="#24ff68" stop-opacity="0"/></linearGradient></defs>
 <path id="history-area" fill="url(#chartfill)" d=""/><path id="history-line" stroke="#56ff79" stroke-width="2.5" fill="none" d=""/></svg><div id="history-scale"></div>
 <div id="label-chart" class="panel-label">HASHRATE • 24 HOURS</div><div id="history-state">Collecting verified history…</div>
+<button id="wow-history-button" type="button" aria-haspopup="dialog" hidden disabled>Block history</button>
 <dialog id="wow-block-history"><h2>Wownero blocks</h2><button type="button" onclick="this.closest('dialog').close()">Close</button><table><thead><tr><th>Height</th><th>Found at</th><th>Found by</th></tr></thead><tbody></tbody></table></dialog>
 <div id="label-summary" class="panel-label">MINING SUMMARY</div><div id="summary-state">24h avg H/s: <strong>Collecting data</strong><br>7d avg H/s: <strong>Collecting data</strong><br>30d avg H/s: <strong>Collecting data</strong></div>
 <section id="cpu-optimizer-panel" aria-labelledby="cpu-optimizer-title" hidden>
@@ -268,6 +272,7 @@ function applyCoinSelection(payload){
   item.name.toUpperCase()+' · '+item.ticker+(item.telemetry_available?'':' · PREVIEW'),item.ticker
  )));
  selectedCoin=coin.ticker;
+ el("wow-history-button").hidden=selectedCoin!=="WOW";
  el("summary-state").classList.toggle("wow-summary",selectedCoin==="WOW");
  select.value=selectedCoin;
  select.disabled=false;
@@ -341,14 +346,18 @@ function renderWownero(data){
  drawHistory(d.history,true);
  renderSummary(d.summary);
  const wallet=d.wallet||{};
+ const history=el("wow-history-button");
+ history.disabled=wallet.balance==null;
  const walletLine=document.createElement('strong');
  walletLine.textContent=wallet.balance==null?(wallet.status||'Checking wallet…'):
   'Balance: '+wallet.balance+' WOW';
  if(wallet.balance!=null){
+  const usd=document.createElement('span'), quote=d.price_quote;
+  usd.textContent='Est. USD: '+(quote ? new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(wallet.balance)*quote.usd) : 'Price unavailable');
+  if(quote)usd.title='Neroswap reference price: $'+quote.usd+' per WOW · '+new Date(quote.time*1000).toLocaleString()+' · before fees';
+  walletLine.append(document.createElement('br'),usd);
   const counts=document.createElement('strong');
   counts.textContent='Blocks today: '+wallet.blocks_today+' · Total: '+wallet.blocks;
-  const history=document.createElement('button');
-  history.textContent='Block history';
   history.onclick=()=>{
    const dialog=el('wow-block-history'), body=dialog.querySelector('tbody');
    body.replaceChildren();
@@ -359,7 +368,7 @@ function renderWownero(data){
    }
    dialog.showModal();
   };
-  walletLine.append(document.createElement('br'),counts,' ',history);
+  walletLine.append(document.createElement('br'),counts);
  }
  if(wallet.last_reward){
   const last=document.createElement('span');
