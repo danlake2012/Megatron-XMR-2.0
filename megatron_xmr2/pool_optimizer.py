@@ -56,7 +56,7 @@ class PoolOptimizer(QWidget):
         info = QLabel("Leave P2Pool automatic difficulty enabled for separate workers. "
                       "A starting difficulty is hashrate × target seconds. Lower Stratum "
                       "difficulty gives more telemetry samples; it does not increase rewards.\n\n"
-                      "Nano pays eligible shares directly when the sidechain finds a Monero block. "
+                      "P2Pool pays eligible shares directly when the sidechain finds a Monero block. "
                       "There is no operator-configurable withdrawal threshold. Compare sidechain "
                       "shares over days and payouts over weeks; short dry spells are normal.")
         info.setWordWrap(True)

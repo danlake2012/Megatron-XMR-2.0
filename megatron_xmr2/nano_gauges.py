@@ -76,5 +76,5 @@ class PayoutGauges(QWidget):
         label(170,55,290,29,f"{self.share_count} active shares" if fresh else "—",16,"#e1eee4")
         value = f"{self.payout:.6f} XMR · {usd_estimate(self.payout, self.quote)}" if fresh and self.payout is not None else "—"
         label(170,87,290,30,value,16,"#f9d886")
-        label(170,122,290,21,"Estimated if Nano finds a block now",13,"#c7dfcf")
+        label(170,122,290,21,"Estimated if pool finds a block now",13,"#c7dfcf")
         p.end()

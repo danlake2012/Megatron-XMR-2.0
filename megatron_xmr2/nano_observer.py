@@ -8,7 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-ORIGIN = "https://nano.p2pool.observer"
+from PySide6.QtCore import QSettings
+
+SIDECHAIN = "Mini" if QSettings("Lakeops", "Megatron").value("p2pool/sidechain") == "mini" else "Nano"
+ORIGIN = f"https://{SIDECHAIN.lower()}.p2pool.observer"
 WALLET = re.compile(r"[48][1-9A-HJ-NP-Za-km-z]{94}")
 
 

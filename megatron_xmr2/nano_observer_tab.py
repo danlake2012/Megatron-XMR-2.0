@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from .nano_gauges import PayoutGauges
-from .nano_observer import ORIGIN, WALLET, snapshot, usd_estimate, weights
+from .nano_observer import SIDECHAIN, ORIGIN, WALLET, snapshot, usd_estimate, weights
 
 
 def link(path, title):
@@ -114,7 +114,7 @@ class ObserverTab(QWidget):
         self.loaded_address = ""
         self.job = None
         layout = QVBoxLayout(self)
-        title = QLabel("Nano P2Pool Observer")
+        title = QLabel(f"{SIDECHAIN} P2Pool Observer")
         title.setStyleSheet("font-size:24px;font-weight:bold;color:#f5d078;")
         layout.addWidget(title)
         layout.setContentsMargins(16, 12, 16, 12)
@@ -209,7 +209,7 @@ class ObserverTab(QWidget):
                 view.clear()
         self.loaded_address = address
         self.refresh_button.setEnabled(False)
-        self.status.setText("Refreshing Nano Observer data…")
+        self.status.setText(f"Refreshing {SIDECHAIN} Observer data…")
         self.job = Fetch(address)
         self.job.signals.finished.connect(self.receive)
         QThreadPool.globalInstance().start(self.job)
@@ -226,7 +226,7 @@ class ObserverTab(QWidget):
         counts = weights(data["positions"], side["height"], side["window_size"], side["uncle_penalty"]) if data["positions"] is not None else None
         self.gauges.set_snapshot(data, counts)
         unavailable = [name for name in ("positions", "shares", "orphans", "blocks", "payouts", "sweeps") if data[name] is None]
-        status = f"Updated {when(time.time())} · Nano P2Pool"
+        status = f"Updated {when(time.time())} · {SIDECHAIN} P2Pool"
         if unavailable:
             status += " · Some sections are temporarily unavailable"
         self.status.setText(status)
@@ -295,7 +295,7 @@ class ObserverTab(QWidget):
             tip_info += f'<p>Last share software · {latest_software} &nbsp; | &nbsp; Current P2Pool release · {escape(release or "—")}</p>'
         if not miner.get("last_share_timestamp"):
             tip_info += f'<p>No shares have been reported for this wallet. {link("/miner/" + address, "Open average share time and connectivity tools")}</p>'
-        self.display("Overview", "<p>When Nano finds a Monero block, every eligible share earns a portion. "
+        self.display("Overview", f"<p>When {SIDECHAIN} finds a Monero block, every eligible share earns a portion. "
                      "When the oldest share expires, younger shares can still earn.</p>"
                      f"{stats}<h2>Wallet overview</h2>{wallet_info}{tip_info}")
         self.show_history(data, address, self.rate.value() * self.unit.currentData() or estimated_rate)
@@ -401,13 +401,13 @@ class ObserverDeck(QTabWidget):
         self.addTab(main_page, "Command Deck")
         self.observer = ObserverTab(address)
         self.observer.pop_requested.connect(self.toggle_observer)
-        self.addTab(self.observer, "Nano Observer")
+        self.addTab(self.observer, f"{SIDECHAIN} Observer")
         self.placeholder = QWidget()
         self.placeholder.setObjectName("observerPlaceholder")
         self.placeholder.setStyleSheet("QWidget#observerPlaceholder {background:#0b2018;}")
         self.placeholder.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self.placeholder)
-        notice = QLabel("The Nano Observer is open in a separate window.")
+        notice = QLabel(f"The {SIDECHAIN} Observer is open in a separate window.")
         notice.setStyleSheet("color:#deeada;")
         layout.addWidget(notice)
         recall = QPushButton("Bring back to Megatron")
@@ -422,11 +422,11 @@ class ObserverDeck(QTabWidget):
             return
         index = self.indexOf(self.observer)
         self.removeTab(index)
-        self.insertTab(index, self.placeholder, "Nano Observer")
+        self.insertTab(index, self.placeholder, f"{SIDECHAIN} Observer")
         self.setCurrentIndex(0)
         self.detached = ObserverWindow(self.window(), Qt.WindowType.Window)
         self.detached.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.detached.setWindowTitle("Megatron XMR 2.0 · Nano Observer")
+        self.detached.setWindowTitle(f"Megatron XMR 2.0 · {SIDECHAIN} Observer")
         self.detached.setCentralWidget(self.observer)
         self.detached.redock.connect(self.redock)
         self.observer.pop.setText("Dock in Megatron")
@@ -446,6 +446,6 @@ class ObserverDeck(QTabWidget):
         window = self.detached
         self.detached = None
         self.removeTab(self.indexOf(self.placeholder))
-        self.addTab(window.takeCentralWidget(), "Nano Observer")
+        self.addTab(window.takeCentralWidget(), f"{SIDECHAIN} Observer")
         self.observer.pop.setText("Pop out")
         self.setCurrentWidget(self.observer)
