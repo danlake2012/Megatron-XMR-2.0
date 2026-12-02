@@ -2,15 +2,17 @@
 
 from datetime import datetime
 from html import escape
+from pathlib import Path
 import time
 
-from PySide6.QtCore import QThreadPool, QTimer, QUrl, Qt, QObject, QRunnable, Signal
+from PySide6.QtCore import QSettings, QThreadPool, QTimer, QUrl, Qt, QObject, QRunnable, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPushButton, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from .p2pool import stratum_snapshot
 from .nano_gauges import PayoutGauges
 from .nano_observer import SIDECHAIN, ORIGIN, WALLET, snapshot, usd_estimate, weights
 
@@ -143,6 +145,11 @@ class ObserverTab(QWidget):
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
+        self.farm = QLabel()
+        self.farm.setWordWrap(True)
+        self.farm.setTextFormat(Qt.TextFormat.PlainText)
+        self.farm.setStyleSheet("background:#163426;color:#f5d078;padding:8px;font-weight:bold;")
+        layout.addWidget(self.farm)
 
         self.gauges = PayoutGauges()
         layout.addWidget(self.gauges)
@@ -181,8 +188,24 @@ class ObserverTab(QWidget):
         self.timer.timeout.connect(self.auto_refresh)
         self.timer.start()
 
+    def update_farm(self):
+        default = Path.home() / ".local/share/megatron-xmr2/p2pool"
+        directory = QSettings("Lakeops", "Megatron").value("p2pool/dataRoot", str(default), type=str)
+        local = stratum_snapshot(directory)
+        stats = local["stats"]
+        if not stats:
+            self.farm.setText("Lakeops farm · " + local["status"])
+            return
+        rate = stats.get("hashrate_15m")
+        self.farm.setText(
+            f"Lakeops farm · {number(stats.get('connections'))} connections · "
+            f"{hashrate(rate) if rate is not None else '—'} (15 min estimate) · "
+            f"{number(stats.get('total_stratum_shares'))} accepted Stratum shares this session"
+        )
+
     def showEvent(self, event):
         super().showEvent(event)
+        self.update_farm()
         if self.data is None and self.address.text().strip():
             self.refresh()
 
@@ -196,6 +219,7 @@ class ObserverTab(QWidget):
             self.refresh()
 
     def refresh(self):
+        self.update_farm()
         if self.job:
             return
         address = self.address.text().strip()
@@ -269,7 +293,7 @@ class ObserverTab(QWidget):
                     if not totals[0][2]:
                         reward = 0
                     rows.append((period, number(blocks), number(uncles), hashrate(ratio * side["difficulty"] / side["block_time"]), f"{ratio:.3%}", f"{xmr(reward)} · {usd_estimate(reward / 1e12, data.get('usd_quote'))}"))
-                stats = table(("Period", "Shares", "Uncles", "Estimated hashrate", "Pool share", "Estimated reward"), rows)
+                stats = table(("Period", "Shares", "Uncles", "Share-based hashrate", "Pool share", "Estimated reward"), rows)
 
         quote = data.get("usd_quote")
         if quote:

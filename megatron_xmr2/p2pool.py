@@ -18,7 +18,11 @@ def snapshot(directory):
     except (OSError, ValueError, KeyError, RuntimeError, TypeError):
         node_status = "Unavailable"
 
-    result = {"node": node_status, "stats": {}}
+    return {"node": node_status, **stratum_snapshot(directory)}
+
+
+def stratum_snapshot(directory):
+    result = {"stats": {}}
     try:
         path = Path(directory) / "local" / "stratum"
         with path.open() as stream:
