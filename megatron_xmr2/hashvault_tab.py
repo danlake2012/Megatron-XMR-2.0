@@ -3,7 +3,7 @@ from html import escape
 import json
 import re
 
-from PySide6.QtCore import QDateTime, QTimer, QUrl, Qt
+from PySide6.QtCore import QDateTime, QTimer, QUrl, Qt, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QTextBrowser, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -13,6 +13,8 @@ def xmr(amount):
 
 
 class HashVaultTab(QWidget):
+    pop_requested = Signal()
+
     def __init__(self, address):
         super().__init__()
         self.address = address
@@ -40,6 +42,9 @@ class HashVaultTab(QWidget):
         refresh = QPushButton("Refresh")
         refresh.clicked.connect(self.refresh)
         header.addWidget(refresh)
+        self.pop = QPushButton("Pop out")
+        self.pop.clicked.connect(self.pop_requested)
+        header.addWidget(self.pop)
         layout.addLayout(header)
         self.panels = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self.panels.setSpacing(16)

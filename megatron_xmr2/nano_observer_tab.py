@@ -424,16 +424,28 @@ class ObserverDeck(QTabWidget):
             QTabBar::tab:selected {background:#33583c;color:#fff;}
         """)
         self.addTab(main_page, "Command Deck")
-        self.addTab(HashVaultTab(address), "HashVault Observer")
-        self.observer = ObserverTab(address)
-        self.observer.pop_requested.connect(self.toggle_observer)
-        self.addTab(self.observer, f"{SIDECHAIN} Observer")
-        self.placeholder = QWidget()
+        self.add_observer(HashVaultTab(address), "HashVault Observer")
+        self.add_observer(ObserverTab(address), f"{SIDECHAIN} Observer")
+
+    def add_observer(self, page, title):
+        self.addTab(page, title)
+        dock = ObserverDock(self, page, title)
+        page.pop_requested.connect(dock.toggle_observer)
+
+
+class ObserverDock(QObject):
+    def __init__(self, deck, page, title):
+        super().__init__(deck)
+        self.deck = deck
+        self.observer = page
+        self.title = title
+        self.placeholder = QWidget(deck)
+        self.placeholder.hide()
         self.placeholder.setObjectName("observerPlaceholder")
         self.placeholder.setStyleSheet("QWidget#observerPlaceholder {background:#0b2018;}")
         self.placeholder.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self.placeholder)
-        notice = QLabel(f"The {SIDECHAIN} Observer is open in a separate window.")
+        notice = QLabel(f"The {self.title} is open in a separate window.")
         notice.setStyleSheet("color:#deeada;")
         layout.addWidget(notice)
         recall = QPushButton("Bring back to Megatron")
@@ -446,17 +458,17 @@ class ObserverDeck(QTabWidget):
         if self.detached is not None:
             self.detached.close()
             return
-        index = self.indexOf(self.observer)
-        self.removeTab(index)
-        self.insertTab(index, self.placeholder, f"{SIDECHAIN} Observer")
-        self.setCurrentIndex(0)
-        self.detached = ObserverWindow(self.window(), Qt.WindowType.Window)
+        index = self.deck.indexOf(self.observer)
+        self.deck.removeTab(index)
+        self.deck.insertTab(index, self.placeholder, self.title)
+        self.deck.setCurrentIndex(0)
+        self.detached = ObserverWindow(self.deck.window(), Qt.WindowType.Window)
         self.detached.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.detached.setWindowTitle(f"Megatron XMR 2.0 · {SIDECHAIN} Observer")
+        self.detached.setWindowTitle(f"Megatron XMR 2.0 · {self.title}")
         self.detached.setCentralWidget(self.observer)
         self.detached.redock.connect(self.redock)
         self.observer.pop.setText("Dock in Megatron")
-        current_screen = self.window().screen()
+        current_screen = self.deck.window().screen()
         target = next((screen for screen in QApplication.screens() if screen != current_screen), current_screen)
         if target:
             self.detached.setScreen(target)
@@ -471,7 +483,8 @@ class ObserverDeck(QTabWidget):
     def redock(self):
         window = self.detached
         self.detached = None
-        self.removeTab(self.indexOf(self.placeholder))
-        self.addTab(window.takeCentralWidget(), f"{SIDECHAIN} Observer")
+        index = self.deck.indexOf(self.placeholder)
+        self.deck.removeTab(index)
+        self.deck.insertTab(index, window.takeCentralWidget(), self.title)
         self.observer.pop.setText("Pop out")
-        self.setCurrentWidget(self.observer)
+        self.deck.setCurrentWidget(self.observer)
