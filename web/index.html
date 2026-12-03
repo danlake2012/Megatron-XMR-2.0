@@ -326,6 +326,10 @@ function renderFarmCoin(workers,coin){
  el('live-total').textContent=reporting ? total.toFixed(2)+unit : '—'+unit;
  el('live-online').textContent=reporting+' / 4 MINERS REPORTING';
  el('summary-state').textContent=reporting ? accepted+' accepted · '+rejected+' rejected (reporting miners)' : 'Waiting for miner readings';
+ if(xel){
+  const pool=workers.pool;
+  el('summary-state').textContent=pool ? pool.shares.toLocaleString()+' pool shares (1h) · '+pool.blocks+' solo blocks found' : 'Waiting for NonceWard solo share data';
+ }
  el('live-controls').textContent=xel?'NONCEWARD • XEL SOLO':'VERUSFARM • MERGE MINING';
  el('coin-view-status').textContent=xel?'XelisHash v3 · NonceWard':'VerusHash 2.2 · VerusFarm';
 }

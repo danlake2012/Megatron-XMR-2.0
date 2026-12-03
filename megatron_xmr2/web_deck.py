@@ -15,6 +15,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from .verus_observer import VerusObserver
+from .xelis_pool import XelisPool
 from .verus_telemetry import collect_verus
 from .farm import collect, read_config
 from .coin_manager import CoinSelection
@@ -174,6 +175,7 @@ class WebCommandDeck(QMainWindow):
         self.wow_price = WowPrice()
         self.reward_poll_at = 0
         self.reward_job = None
+        self.xelis_pool = XelisPool()
         self.xelis_job = None
         self.verus_job = None
         self.wownero_job = None
@@ -469,7 +471,7 @@ class WebCommandDeck(QMainWindow):
 
     def poll_xelis(self):
         if self.xelis_job is None:
-            self.xelis_job = Job(lambda: collect_verus(self.config["workers"], xelis=True))
+            self.xelis_job = Job(lambda: dict(collect_verus(self.config["workers"], xelis=True), pool=self.xelis_pool.read()))
             self.xelis_job.signals.done.connect(self.xelis_received)
             self.pool.start(self.xelis_job)
 
