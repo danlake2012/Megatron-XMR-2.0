@@ -5,7 +5,7 @@ import math
 import re
 import time
 
-from PySide6.QtCore import QThreadPool, QRectF, QDateTime, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QSettings, QThreadPool, QRectF, QDateTime, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QTextBrowser, QLabel, QPushButton, QVBoxLayout, QWidget
@@ -59,6 +59,8 @@ class HashVaultTab(QWidget):
     def __init__(self, address):
         super().__init__()
         self.address = address
+        self.settings = QSettings("Lakeops", "Megatron")
+        self.history_key = f"hashvault/{address}/firstActivity"
         self.network = QNetworkAccessManager(self)
         self.pending = set()
         self.quote = self.quote_job = self.last_stats = None
@@ -127,10 +129,13 @@ class HashVaultTab(QWidget):
         self.confirmed.set_value(balance / goal)
         self.projected.set_value((balance + pending) / goal)
         remaining = goal - balance
+        started = self.settings.value(self.history_key, 0, type=int)
         if remaining <= 0:
             message = "Threshold reached · awaiting pool payment"
         elif balance + pending >= goal:
             message = "Threshold covered once pending rewards confirm"
+        elif not started or time.time() - started < 86400:
+            message = "Gathering the first 24 hours of earnings for an estimate"
         elif daily > 0:
             hours = remaining * 24 / daily
             duration = f"{hours / 24:.1f} days" if hours >= 48 else f"{max(1, math.ceil(hours))} hr"
@@ -208,6 +213,8 @@ class HashVaultTab(QWidget):
                 ("Pool hashrate estimate", f"{pool['hashRate']:,} H/s"),
                 ("Valid shares", f"{pool['validShares']:,}"),
             ]
+            if pool["validShares"] and not self.settings.contains(self.history_key):
+                self.settings.setValue(self.history_key, int(time.time()))
             self.update_gauges(revenue)
             headers = ()
         else:
