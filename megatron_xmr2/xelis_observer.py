@@ -1,4 +1,6 @@
 """Dockable, read-only Xelis mining telemetry."""
+from datetime import datetime
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
@@ -40,6 +42,12 @@ class XelisObserver(QWidget):
             value.setObjectName("metric")
             stats.addWidget(value, 1, col)
             self.metrics.append(value)
+        self.values = []
+        for col, label in enumerate(("Current XEL price", "Estimated per solo block", "Pool owed / total paid")):
+            stats.addWidget(QLabel(label), 2, col)
+            value = QLabel("—")
+            stats.addWidget(value, 3, col)
+            self.values.append(value)
         layout.addWidget(panel)
         self.grid = QGridLayout()
         for col, label in enumerate(("Worker", "Hashrate", "CPU temperature")):
@@ -63,6 +71,17 @@ class XelisObserver(QWidget):
         self.metrics[0].setText(f"{sum(v['khs'] for v in reporting):.2f} kH/s" if reporting else "—")
         for metric, key in zip(self.metrics[1:], ("shares", "blocks")):
             metric.setText(f"{pool[key]:,}" if key in pool else "—")
+        price = pool.get("usd")
+        def valuation(key):
+            amount = pool.get(key)
+            if amount is None:
+                return "—"
+            usd = "USD unavailable" if price is None else f"${amount*price:,.4f}"
+            return f"{amount:.8f}".rstrip("0").rstrip(".") + f" XEL · {usd}"
+        quoted = datetime.fromtimestamp(pool["quote_time"]).strftime("%H:%M") if price is not None else ""
+        self.values[0].setText(f"${price:.5f} · {quoted}" if price is not None else "Quote unavailable")
+        self.values[1].setText(valuation("block_xel"))
+        self.values[2].setText(valuation("owed") + " / " + valuation("paid"))
         for name, (_, speed, temp) in self.rows.items():
             row = workers.get(name)
             speed.setText(f"{row['khs']:.2f} kH/s" if row else "No reading")

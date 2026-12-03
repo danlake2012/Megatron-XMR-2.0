@@ -1,6 +1,8 @@
 """Read address-specific Solo counters from NonceWard's public miner lookup."""
 from html.parser import HTMLParser
 from pathlib import Path
+import json
+import math
 import re
 import time
 from urllib.parse import urlencode
@@ -44,4 +46,24 @@ class XelisPool:
             self.snapshot = dict(shares=int(counts[1]), blocks=int(parts[parts.index("Blocks found", anchor)+1].replace(",", "")))
         except (ValueError, IndexError, OSError):
             self.snapshot = None
+        if self.snapshot is not None:
+            for label, key in (("Owed (98.5% of matured blocks)", "owed"), ("Total paid", "paid")):
+                if label in parts[anchor:]:
+                    amount = re.fullmatch(r"([0-9,.]+) XEL", parts[parts.index(label, anchor)+1])
+                    if amount:
+                        self.snapshot[key] = float(amount[1].replace(",", ""))
+            try:
+                url = "https://api.coingecko.com/api/v3/simple/price?ids=xelis&vs_currencies=usd&include_last_updated_at=true"
+                with urlopen(url, timeout=5) as response:
+                    quote = json.load(response)["xelis"]
+                if 0 <= time.time()-quote["last_updated_at"] < 3600 and math.isfinite(quote["usd"]) and quote["usd"] > 0:
+                    self.snapshot["usd"] = quote["usd"]
+                    self.snapshot["quote_time"] = quote["last_updated_at"]
+                request = Request("https://node.xelis.io/json_rpc", data=b'{"jsonrpc":"2.0","id":1,"method":"get_info"}',
+                                  headers={"Content-Type": "application/json"})
+                with urlopen(request, timeout=5) as response:
+                    reward = json.load(response)["result"]["miner_reward"]
+                self.snapshot["block_xel"] = reward / 100_000_000 * 0.985
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
         return self.snapshot
