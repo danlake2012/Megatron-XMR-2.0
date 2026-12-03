@@ -60,7 +60,7 @@ class XelisPool:
                     self.snapshot["usd"] = quote["usd"]
                     self.snapshot["quote_time"] = quote["last_updated_at"]
                 request = Request("https://node.xelis.io/json_rpc", data=b'{"jsonrpc":"2.0","id":1,"method":"get_info"}',
-                                  headers={"Content-Type": "application/json"})
+                                  headers={"Content-Type": "application/json", "User-Agent": "MEGATRON/2"})
                 with urlopen(request, timeout=5) as response:
                     reward = json.load(response)["result"]["miner_reward"]
                 self.snapshot["block_xel"] = reward / 100_000_000 * 0.985
