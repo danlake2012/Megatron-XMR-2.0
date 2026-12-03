@@ -75,7 +75,7 @@ class WowObserver(QWidget):
         layout.addWidget(self.console, 1)
         self.previous_node = None
         self.last_sample = 0
-        self.event("SYSTEM", "Waiting for Wownero telemetry")
+        self.log_event("SYSTEM", "Waiting for Wownero telemetry")
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
@@ -86,7 +86,7 @@ class WowObserver(QWidget):
             bar = self.console.verticalScrollBar()
             bar.setValue(bar.maximum())
 
-    def event(self, source, message):
+    def log_event(self, source, message):
         colors = {"NODE": "#69eaff", "WALLET": "#ffe582", "REWARD": "#ffadfa", "ERROR": "#ff9090"}
         color = colors.get(source, "#7bffa8")
         bar = self.console.verticalScrollBar()
@@ -100,7 +100,7 @@ class WowObserver(QWidget):
         node = data.get("height"), data.get("synced"), data.get("peers")
         if node != self.previous_node:
             height, synced, peers = node
-            self.event("NODE" if height else "ERROR",
+            self.log_event("NODE" if height else "ERROR",
                        f"{'Synced' if synced else 'Syncing'} · height {height:,} · {peers} peers"
                        if height else "Wownero daemon unavailable")
             self.previous_node = node
@@ -114,10 +114,10 @@ class WowObserver(QWidget):
             text = f"{rate:,.0f} H/s" if rate is not None else "Hashrate unavailable"
             if isinstance(temp, (int, float)):
                 text += f" · {temp:.1f} °C"
-            self.event("WORKER", f"{name} · {text}")
+            self.log_event("WORKER", f"{name} · {text}")
 
     def record_balance(self, wallet, balance):
-        self.event("WALLET", f"Verified balance · {balance} WOW")
+        self.log_event("WALLET", f"Verified balance · {balance} WOW")
         self.settings.setValue("wowObserver/lastBalance", [Path(wallet).name, str(balance), str(int(time.time()))])
         self.render()
 
