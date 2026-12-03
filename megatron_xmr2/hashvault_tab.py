@@ -1,15 +1,52 @@
 """Read-only HashVault wallet and worker telemetry."""
 from html import escape
 import json
+import math
 import re
 
-from PySide6.QtCore import QDateTime, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QRectF, QDateTime, QTimer, QUrl, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QTextBrowser, QLabel, QPushButton, QVBoxLayout, QWidget
 
 
 def xmr(amount):
     return f"{amount / 10**12:.12f}".rstrip("0").rstrip(".") + " XMR"
+
+
+class ThresholdDial(QWidget):
+    def __init__(self, caption):
+        super().__init__()
+        self.caption = caption
+        self.setMinimumHeight(108)
+        self.set_value(None)
+
+    def set_value(self, fraction):
+        self.fraction = fraction
+        self.value = "—" if fraction is None else (
+            "100%" if fraction >= 1 else f"{math.floor(fraction * 1000) / 10:g}%"
+        )
+        self.setAccessibleName(f"{self.caption}: {self.value}")
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        scale = min(self.width() / 160, self.height() / 108)
+        painter.translate((self.width() - 160 * scale) / 2, (self.height() - 108 * scale) / 2)
+        painter.scale(scale, scale)
+        arc = QRectF(32, 9, 96, 96)
+        for color, fraction in (("#345144", 1), ("#f5d078", min(1, self.fraction or 0))):
+            painter.setPen(QPen(QColor(color), 7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawArc(arc, 205 * 16, -round(230 * 16 * fraction))
+        font = self.font()
+        for rect, text, size in ((QRectF(0, 32, 160, 40), self.value, 22),
+                                 (QRectF(0, 80, 160, 26), self.caption, 14)):
+            font.setPixelSize(size)
+            painter.setFont(font)
+            painter.setPen(QColor("#e4f2e9"))
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+        painter.end()
 
 
 class HashVaultTab(QWidget):
@@ -46,6 +83,16 @@ class HashVaultTab(QWidget):
         self.pop.clicked.connect(self.pop_requested)
         header.addWidget(self.pop)
         layout.addLayout(header)
+        gauges = QHBoxLayout()
+        self.confirmed = ThresholdDial("Confirmed")
+        self.projected = ThresholdDial("Including pending")
+        self.estimate = QLabel("Loading payout estimate…")
+        self.estimate.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.estimate.setWordWrap(True)
+        gauges.addWidget(self.confirmed, 1)
+        gauges.addWidget(self.estimate, 2)
+        gauges.addWidget(self.projected, 1)
+        layout.addLayout(gauges)
         self.panels = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self.panels.setSpacing(16)
         layout.addLayout(self.panels, 1)
@@ -61,6 +108,31 @@ class HashVaultTab(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
+
+    def update_gauges(self, revenue=None):
+        if not revenue or not revenue.get("payoutThreshold"):
+            self.confirmed.set_value(None)
+            self.projected.set_value(None)
+            self.estimate.setText("Payout estimate unavailable")
+            return
+        goal = revenue["payoutThreshold"]
+        balance = revenue["confirmedBalance"]
+        pending = revenue["unconfirmedBalance"]["collective"]["total"]
+        daily = revenue.get("dailyCredited", 0)
+        self.confirmed.set_value(balance / goal)
+        self.projected.set_value((balance + pending) / goal)
+        remaining = goal - balance
+        if remaining <= 0:
+            message = "Threshold reached · awaiting pool payment"
+        elif balance + pending >= goal:
+            message = "Threshold covered once pending rewards confirm"
+        elif daily > 0:
+            hours = remaining * 24 / daily
+            duration = f"{hours / 24:.1f} days" if hours >= 48 else f"{max(1, math.ceil(hours))} hr"
+            message = f"About {duration} to threshold at the last 24h credit rate"
+        else:
+            message = "Waiting for credited rewards to estimate timing"
+        self.estimate.setText(f"{xmr(max(0, remaining))} to threshold\n{message}")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -79,6 +151,7 @@ class HashVaultTab(QWidget):
     def refresh(self):
         for key, label in self.sections.items():
             if not re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}", self.address or ""):
+                self.update_gauges()
                 label.setPlainText("Configure a primary Monero payout address to view HashVault activity.")
                 continue
             if key in self.pending:
@@ -106,6 +179,7 @@ class HashVaultTab(QWidget):
                     ("Pool hashrate estimate", f"{pool['hashRate']:,} H/s"),
                     ("Valid shares", f"{pool['validShares']:,}"),
                 ]
+                self.update_gauges(revenue)
                 headers = ()
             else:
                 headers = ("Worker", "Status", "Pool estimate", "Valid shares")
@@ -127,6 +201,8 @@ class HashVaultTab(QWidget):
             stamp = QDateTime.currentDateTime().toString("hh:mm:ss")
             self.sections[key].setHtml(html + f'<p style="color:#bed2c4">Updated {stamp}</p>')
         except (ValueError, KeyError, TypeError) as error:
+            if key == "stats":
+                self.update_gauges()
             self.sections[key].setPlainText(f"HashVault data unavailable · {error}")
         finally:
             reply.deleteLater()
