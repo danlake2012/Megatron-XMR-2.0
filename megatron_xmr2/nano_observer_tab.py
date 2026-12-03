@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from .p2pool import stratum_snapshot
+from .hashvault_tab import HashVaultTab
 from .nano_gauges import PayoutGauges
 from .nano_observer import SIDECHAIN, ORIGIN, WALLET, snapshot, usd_estimate, weights
 
@@ -423,6 +424,7 @@ class ObserverDeck(QTabWidget):
             QTabBar::tab:selected {background:#33583c;color:#fff;}
         """)
         self.addTab(main_page, "Command Deck")
+        self.addTab(HashVaultTab(address), "HashVault Observer")
         self.observer = ObserverTab(address)
         self.observer.pop_requested.connect(self.toggle_observer)
         self.addTab(self.observer, f"{SIDECHAIN} Observer")
