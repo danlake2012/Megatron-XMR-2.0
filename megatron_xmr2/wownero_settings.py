@@ -271,6 +271,9 @@ class WowneroSettings(QDialog):
         layout.addWidget(QLabel("Public receiving address"))
         layout.addWidget(address)
         confirmed = Decimal(data["balance"]) / ATOMIC
+        observer = getattr(self.parent(), "wow_observer", None)
+        if observer and self.miner.wallet_unlock:
+            observer.record_balance(self.miner.wallet_unlock[0], confirmed)
         unlocked = Decimal(data["unlocked"]) / ATOMIC
         layout.addWidget(QLabel(f"Balance {confirmed:f} WOW · unlocked {unlocked:f} WOW · scanned height {data['height'] or '—'}"))
         history = QTextEdit()

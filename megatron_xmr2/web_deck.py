@@ -16,6 +16,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from .farm import collect, read_config
 from .coin_manager import CoinSelection
+from .wow_observer import WowObserver
 from .wow_price import WowPrice
 from .wownero_miner import WowMiner
 from .wownero_wallet import ATOMIC as WOW_ATOMIC, mining_wallet_summary
@@ -199,6 +200,8 @@ class WebCommandDeck(QMainWindow):
         self.setCentralWidget(ObserverDeck(self.web, (self.config.get("wallet_rpc") or {}).get("address", "")))
         self.bridge=Bridge(self)
         self.bridge.alarm.connect(self.reward_popup)
+        self.wow_observer = WowObserver(self.bridge.openWowneroSettings)
+        self.centralWidget().add_observer(self.wow_observer, "WOW Observer")
         self.channel=QWebChannel(self.web.page())
         self.channel.registerObject("bridge",self.bridge)
         self.web.page().setWebChannel(self.channel)
@@ -442,6 +445,7 @@ class WebCommandDeck(QMainWindow):
             self.wallet_stats = {"status": "Wallet update unavailable"}
         elif result[0] == self.wownero_miner.wallet_generation:
             data = result[1]
+            self.wow_observer.record_balance(self.wownero_miner.wallet_unlock[0], data["balance"])
             self.wallet_stats = {key: data[key] for key in ("balance", "blocks_today", "blocks", "last_reward", "history")}
             for row in data["alerts"]:
                 amount = Decimal(row["amount"]) / WOW_ATOMIC
