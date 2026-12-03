@@ -4,9 +4,12 @@ from decimal import Decimal
 from pathlib import Path
 from html import escape
 import time
+import json
 
-from PySide6.QtCore import QSettings, QThreadPool, QTimer, Qt, Signal
-from PySide6.QtWidgets import QTextEdit, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWebEngineWidgets import QWebEngineView
+
+from PySide6.QtCore import QUrl, QSettings, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtWidgets import QTextEdit, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .wow_price import MAX_AGE, WowPrice
 from .zephyr_dialog import Job
@@ -23,19 +26,10 @@ class WowObserver(QWidget):
         self.quote = None
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setObjectName("wowObserver")
-        self.setStyleSheet("""
-            #wowObserver {background:#020a08;}
-            QLabel {color:#e0efe5;font-size:17px;}
-            QLabel[metric="true"] {background:#071c16;color:#ffe3a0;border-radius:8px;
-                border:1px solid #399f74;padding:10px;font-size:24px;font-weight:bold;}
-            QPushButton {background:#24523e;color:#fff1c6;padding:8px 16px;border-radius:5px;}
-        """)
+        self.setStyleSheet("#wowObserver {background:#edf2fb} QLabel {color:#233d62} QPushButton {background:white;color:#194aa3;padding:5px 12px}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setContentsMargins(6, 4, 6, 6)
         header = QHBoxLayout()
-        title = QLabel("Wownero · Wallet")
-        title.setStyleSheet("color:#f5d078;font-size:28px;font-weight:bold;")
-        header.addWidget(title)
         header.addStretch()
         settings = QPushButton("WOW settings")
         settings.clicked.connect(open_settings)
@@ -44,18 +38,14 @@ class WowObserver(QWidget):
         self.pop.clicked.connect(self.pop_requested)
         header.addWidget(self.pop)
         layout.addLayout(header)
-        grid = QGridLayout()
-        layout.addLayout(grid)
-        self.values = []
-        for row, caption in enumerate(("Wallet balance", "Estimated value in USD", "Market price per WOW")):
-            grid.addWidget(QLabel(caption), row, 0)
-            value = QLabel("—")
-            value.setProperty("metric", True)
-            grid.addWidget(value, row, 1)
-            self.values.append(value)
-        self.sync_status = QLabel("Node sync · awaiting update")
-        self.sync_status.setWordWrap(True)
-        grid.addWidget(self.sync_status, 0, 2)
+        self.view = QWebEngineView()
+        self.page_ready = False
+        self.dashboard = {}
+        self.view.loadFinished.connect(self.page_loaded)
+        self.view.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1]/"web/wownero.html")))
+        layout.addWidget(self.view, 4)
+        self.sync_status = QLabel("Waiting for node")
+        layout.addWidget(self.sync_status)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -83,6 +73,14 @@ class WowObserver(QWidget):
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
         self.render()
+
+    def page_loaded(self, ok):
+        self.page_ready = ok
+        self.render()
+
+    def paint_dashboard(self):
+        if self.page_ready:
+            self.view.page().runJavaScript("render("+json.dumps(self.dashboard)+")")
 
     def follow_changed(self, enabled):
         if enabled:
@@ -119,12 +117,16 @@ class WowObserver(QWidget):
                        f"{'Synced' if synced else 'Syncing'} · height {height:,} · {peers} peers"
                        if height else "Wownero daemon unavailable")
             self.previous_node = node
-        if time.monotonic() - self.last_sample < 15:
-            return
-        self.last_sample = time.monotonic()
         rows = [("MEGATRON", data.get("local_rate"), data.get("temp"))]
         for worker in data.get("workers", []):
             rows.append((names.get(worker["host"], worker["host"]), worker["rate"], worker["temp"]))
+        self.dashboard.update(workers=rows, rate=data.get("rate"), difficulty=data.get("difficulty"),
+                              blocks=(data.get("wallet") or {}).get("blocks"),
+                              today=(data.get("wallet") or {}).get("blocks_today"))
+        self.paint_dashboard()
+        if time.monotonic() - self.last_sample < 15:
+            return
+        self.last_sample = time.monotonic()
         for name, rate, temp in rows:
             text = f"{rate:,.0f} H/s" if rate is not None else "Hashrate unavailable"
             if isinstance(temp, (int, float)):
@@ -140,13 +142,15 @@ class WowObserver(QWidget):
         snapshot = self.settings.value("wowObserver/lastBalance")
         price = self.quote and self.quote["usd"] if self.quote and time.time() - self.quote["time"] <= MAX_AGE else None
         balance = Decimal(snapshot[1]) if snapshot else None
-        self.values[0].setText(f"{balance:,f} WOW" if snapshot else "Awaiting wallet")
-        self.values[1].setText(f"≈ ${balance * Decimal(str(price)):,.2f}" if price and snapshot else "—")
-        self.values[2].setText(f"${price:,.6f}" if price else "Unavailable")
+        self.dashboard.update(balance=str(balance) if snapshot else None, price=price,
+                              usd=float(balance * Decimal(str(price))) if price and snapshot else None)
+        self.paint_dashboard()
         status = (f"Last verified balance · {snapshot[0]} · {datetime.fromtimestamp(int(snapshot[2])):%b %d, %I:%M %p}"
                   if snapshot else "Open your existing wallet in WOW settings to show its balance.")
         if price:
-            status += f"\nNeroswap reference price · {datetime.fromtimestamp(self.quote['time']):%b %d, %I:%M %p}"
+            market = self.quote.get("market")
+            source = f"Neroswap spot estimate · {market} · thin market" if market else "Neroswap reference price"
+            status += f"\n{source} · {datetime.fromtimestamp(self.quote['time']):%b %d, %I:%M %p}"
         self.status.setText(status)
 
     def showEvent(self, event):

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wownero mining dashboard</title><link rel="stylesheet" href="mining-dashboard.css">
+<header><h1>Wownero mining dashboard</h1></header><main>
+<section>
+<article>Wallet balance<strong id="usd">—</strong><small id="balance">Awaiting wallet</small></article>
+<article>Farm hashrate<strong id="rate">—</strong><small>RandomWOW · solo mining</small></article>
+<article>Blocks today<strong id="today">—</strong><small id="total">Awaiting wallet</small></article>
+<article>Chance of a solo block<strong id="chance">—</strong><small>Next 24 hours at current speed and difficulty</small></article>
+</section>
+<h2>Mining workers</h2><section id="workers"></section>
+<h2>Market price</h2><div class="panel"><b id="price">—</b> per WOW</div>
+</main><script>
+const by = id => document.getElementById(id);
+function render(data) {
+  by('usd').textContent = data.usd == null ? '—' : '$'+data.usd.toFixed(2);
+  by('balance').textContent = data.balance == null ? 'Awaiting wallet' : data.balance+' WOW';
+  by('price').textContent = data.price == null ? 'Quote unavailable' : '$'+data.price.toFixed(6);
+  by('today').textContent = data.today ?? '—';
+  by('total').textContent = data.blocks == null ? 'Awaiting wallet' : data.blocks+' total wallet blocks';
+  by('rate').textContent = data.rate == null ? '—' : Math.round(data.rate).toLocaleString()+' H/s';
+  const odds = -100*Math.expm1(-86400*data.rate/data.difficulty);
+  by('chance').textContent = data.difficulty>0 && data.rate!=null ? (odds>=99.95?'>99.9':odds.toFixed(1))+'%' : '—';
+  by('workers').replaceChildren(...(data.workers||[]).map(([name,rate,temp])=>{
+    const card=document.createElement('article'), speed=document.createElement('strong'), cpu=document.createElement('small');
+    speed.textContent=rate==null?'No reading':Math.round(rate).toLocaleString()+' H/s';
+    cpu.textContent=temp==null?'CPU temperature unavailable':temp.toFixed(1)+' °C';
+    card.append(name,speed,cpu);return card;
+  }));
+}
+</script></html>
