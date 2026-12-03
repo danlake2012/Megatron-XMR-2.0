@@ -2,10 +2,11 @@
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from html import escape
 import time
 
 from PySide6.QtCore import QSettings, QThreadPool, QTimer, Qt, Signal
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QTextEdit, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .wow_price import MAX_AGE, WowPrice
 from .zephyr_dialog import Job
@@ -23,10 +24,10 @@ class WowObserver(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setObjectName("wowObserver")
         self.setStyleSheet("""
-            #wowObserver {background:#0b2018;}
+            #wowObserver {background:#020a08;}
             QLabel {color:#e0efe5;font-size:17px;}
-            QLabel[metric="true"] {background:#16372a;color:#ffe3a0;border-radius:8px;
-                padding:16px;font-size:24px;font-weight:bold;}
+            QLabel[metric="true"] {background:#071c16;color:#ffe3a0;border-radius:8px;
+                border:1px solid #399f74;padding:10px;font-size:24px;font-weight:bold;}
             QPushButton {background:#24523e;color:#fff1c6;padding:8px 16px;border-radius:5px;}
         """)
         layout = QVBoxLayout(self)
@@ -56,13 +57,67 @@ class WowObserver(QWidget):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        layout.addStretch()
+        heading = QHBoxLayout()
+        heading.addWidget(QLabel("WOWNERO  /  ACTIVITY CONSOLE"))
+        heading.addStretch()
+        self.follow = QPushButton("Follow live")
+        self.follow.setCheckable(True)
+        self.follow.setChecked(True)
+        heading.addWidget(self.follow)
+        layout.addLayout(heading)
+        self.console = QTextEdit()
+        self.console.setReadOnly(True)
+        self.console.setAccessibleName("Wownero activity log")
+        self.console.setStyleSheet("background:#020905;color:#7bffa8;border:1px solid #399f74;"
+                                   "font-family:monospace;font-size:15px;padding:6px;")
+        self.console.document().setMaximumBlockCount(400)
+        self.follow.toggled.connect(self.follow_changed)
+        layout.addWidget(self.console, 1)
+        self.previous_node = None
+        self.last_sample = 0
+        self.event("SYSTEM", "Waiting for Wownero telemetry")
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
         self.render()
 
+    def follow_changed(self, enabled):
+        if enabled:
+            bar = self.console.verticalScrollBar()
+            bar.setValue(bar.maximum())
+
+    def event(self, source, message):
+        colors = {"NODE": "#69eaff", "WALLET": "#ffe582", "REWARD": "#ffadfa", "ERROR": "#ff9090"}
+        color = colors.get(source, "#7bffa8")
+        bar = self.console.verticalScrollBar()
+        old = bar.value()
+        stamp = datetime.now().strftime("%H:%M:%S")
+        self.console.append(f'<span style="color:{color}">{stamp} &nbsp; <b>{escape(source)}</b>'
+                            f' &nbsp; {escape(message)}</span>')
+        bar.setValue(bar.maximum() if self.follow.isChecked() else old)
+
+    def record_telemetry(self, data, names):
+        node = data.get("height"), data.get("synced"), data.get("peers")
+        if node != self.previous_node:
+            height, synced, peers = node
+            self.event("NODE" if height else "ERROR",
+                       f"{'Synced' if synced else 'Syncing'} · height {height:,} · {peers} peers"
+                       if height else "Wownero daemon unavailable")
+            self.previous_node = node
+        if time.monotonic() - self.last_sample < 15:
+            return
+        self.last_sample = time.monotonic()
+        rows = [("MEGATRON", data.get("local_rate"), data.get("temp"))]
+        for worker in data.get("workers", []):
+            rows.append((names.get(worker["host"], worker["host"]), worker["rate"], worker["temp"]))
+        for name, rate, temp in rows:
+            text = f"{rate:,.0f} H/s" if rate is not None else "Hashrate unavailable"
+            if isinstance(temp, (int, float)):
+                text += f" · {temp:.1f} °C"
+            self.event("WORKER", f"{name} · {text}")
+
     def record_balance(self, wallet, balance):
+        self.event("WALLET", f"Verified balance · {balance} WOW")
         self.settings.setValue("wowObserver/lastBalance", [Path(wallet).name, str(balance), str(int(time.time()))])
         self.render()
 

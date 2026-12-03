@@ -443,12 +443,14 @@ class WebCommandDeck(QMainWindow):
         self.reward_job = None
         if error:
             self.wallet_stats = {"status": "Wallet update unavailable"}
+            self.wow_observer.event("ERROR", "Wallet update unavailable")
         elif result[0] == self.wownero_miner.wallet_generation:
             data = result[1]
             self.wow_observer.record_balance(self.wownero_miner.wallet_unlock[0], data["balance"])
             self.wallet_stats = {key: data[key] for key in ("balance", "blocks_today", "blocks", "last_reward", "history")}
             for row in data["alerts"]:
                 amount = Decimal(row["amount"]) / WOW_ATOMIC
+                self.wow_observer.event("REWARD", f"Block {row['height']:,} · {amount:f} WOW · {row['found_by']}")
                 self.bridge.alarm.emit(f"Wownero block {row['height']:,} • Found by: {row['found_by']} • {amount:f} WOW")
 
     def poll_wownero(self):
@@ -471,6 +473,11 @@ class WebCommandDeck(QMainWindow):
             data["wallet"] = {"status": "Open WOW wallet to view balance and blocks"}
         elif self.wallet_session == self.wownero_miner.wallet_generation:
             data["wallet"] = self.wallet_stats
+        if error:
+            self.wow_observer.event("ERROR", "Worker telemetry unavailable")
+        else:
+            names = {w["host"]: w["name"] for w in self.config["workers"]}
+            self.wow_observer.record_telemetry(data, names)
         self.bridge.wowneroTelemetry.emit(json.dumps(data))
 
     def closeEvent(self,event):
@@ -502,7 +509,7 @@ class WebCommandDeck(QMainWindow):
         self.poll_wow_rewards()
         if self.coin_selection.selected == "ZEPH":
             self.poll_zephyr()
-        elif self.coin_selection.selected == "WOW":
+        if self.coin_selection.selected == "WOW" or self.wow_observer.isVisible():
             self.poll_wownero()
         if self.pending:
             return
