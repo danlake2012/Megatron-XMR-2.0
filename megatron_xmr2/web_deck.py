@@ -15,6 +15,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from .verus_observer import VerusObserver
+from .xelis_observer import XelisObserver
 from .xelis_pool import XelisPool
 from .verus_telemetry import collect_verus
 from .farm import collect, read_config
@@ -211,6 +212,8 @@ class WebCommandDeck(QMainWindow):
         self.web=QWebEngineView(self)
         self.setCentralWidget(ObserverDeck(self.web, (self.config.get("wallet_rpc") or {}).get("address", "")))
         self.bridge=Bridge(self)
+        self.xelis_observer = XelisObserver()
+        self.centralWidget().add_observer(self.xelis_observer, "Xelis Dashboard")
         self.verus_observer = VerusObserver(self.config, self.history_path)
         self.centralWidget().add_observer(self.verus_observer, "Verus Dashboard")
         if self.coin_selection.selected == "VRSC":
@@ -477,6 +480,7 @@ class WebCommandDeck(QMainWindow):
 
     def xelis_received(self, readings, error):
         self.xelis_job = None
+        self.xelis_observer.update_readings(readings)
         self.bridge.xelisTelemetry.emit(json.dumps(readings or {}))
 
     def poll_verus(self):
@@ -545,7 +549,7 @@ class WebCommandDeck(QMainWindow):
 
     def poll(self):
         self.poll_wow_rewards()
-        if self.coin_selection.selected == "XEL":
+        if self.coin_selection.selected == "XEL" or self.xelis_observer.isVisible():
             self.poll_xelis()
         if self.coin_selection.selected == "VRSC" or self.verus_observer.isVisible():
             self.poll_verus()
