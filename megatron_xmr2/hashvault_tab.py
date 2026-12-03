@@ -3,15 +3,19 @@ from html import escape
 import json
 import math
 import re
+import time
 
-from PySide6.QtCore import QRectF, QDateTime, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QThreadPool, QRectF, QDateTime, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QTextBrowser, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from .nano_observer import usd_estimate, xmr_usd_quote
+from .zephyr_dialog import Job
 
-def xmr(amount):
-    return f"{amount / 10**12:.12f}".rstrip("0").rstrip(".") + " XMR"
+
+def xmr(amount, quote=None):
+    return f"{amount / 10**12:.12f}".rstrip("0").rstrip(".") + " XMR · " + usd_estimate(amount / 10**12, quote)
 
 
 class ThresholdDial(QWidget):
@@ -57,6 +61,7 @@ class HashVaultTab(QWidget):
         self.address = address
         self.network = QNetworkAccessManager(self)
         self.pending = set()
+        self.quote = self.quote_job = self.last_stats = None
         self.setObjectName("hashvault")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet("""
@@ -132,7 +137,7 @@ class HashVaultTab(QWidget):
             message = f"About {duration} to threshold at the last 24h credit rate"
         else:
             message = "Waiting for credited rewards to estimate timing"
-        self.estimate.setText(f"{xmr(max(0, remaining))} to threshold\n{message}")
+        self.estimate.setText(f"{xmr(max(0, remaining), self.quote)} to threshold\n{message}")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -148,7 +153,18 @@ class HashVaultTab(QWidget):
         self.timer.stop()
         super().hideEvent(event)
 
+    def receive_quote(self, quote, error):
+        self.quote_job = None
+        if quote:
+            self.quote = quote
+        if self.last_stats:
+            self.render("stats", *self.last_stats)
+
     def refresh(self):
+        if self.quote_job is None and (not self.quote or time.time() - self.quote["time"] > 300):
+            self.quote_job = Job(xmr_usd_quote)
+            self.quote_job.signals.done.connect(self.receive_quote)
+            QThreadPool.globalInstance().start(self.quote_job)
         for key, label in self.sections.items():
             if not re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}", self.address or ""):
                 self.update_gauges()
@@ -168,41 +184,47 @@ class HashVaultTab(QWidget):
             if reply.error() != reply.NetworkError.NoError:
                 raise ValueError(reply.errorString())
             data = json.loads(bytes(reply.readAll()))
-            if key == "stats":
-                pool, revenue = data["collective"], data["revenue"]
-                rows = [
-                    ("Confirmed balance", xmr(revenue['confirmedBalance'])),
-                    ("Pending rewards", xmr(revenue['unconfirmedBalance']['collective']['total'])),
-                    ("Payout threshold", xmr(revenue['payoutThreshold'])),
-                    ("Paid to wallet", xmr(revenue['totalPaid'])),
-                    ("Payments sent", str(revenue['totalPaymentsSent'])),
-                    ("Pool hashrate estimate", f"{pool['hashRate']:,} H/s"),
-                    ("Valid shares", f"{pool['validShares']:,}"),
-                ]
-                self.update_gauges(revenue)
-                headers = ()
-            else:
-                headers = ("Worker", "Status", "Pool estimate", "Valid shares")
-                rows = [
-                    (w['name'], "Offline" if w['offline'] else "Online",
-                     f"{w['hashRate']:,} H/s", f"{w['validShares']:,}")
-                    for w in sorted(data["collective"], key=lambda w: (w['offline'], w['name']))
-                    if w['validShares'] or not w['offline']
-                ]
-            html = '<table width="100%" cellspacing="0" cellpadding="8">'
-            if headers:
-                html += "<tr>" + "".join(f'<td bgcolor="#24523e"><b>{h}</b></td>' for h in headers) + "</tr>"
-            for index, row in enumerate(rows):
-                background = "#18392c" if index % 2 == 0 else "#132e24"
-                html += "<tr>" + "".join(
-                    f'<td bgcolor="{background}">{escape(value)}</td>' for value in row
-                ) + "</tr>"
-            html += "</table>" if rows else "</table><p>No workers reported yet.</p>"
             stamp = QDateTime.currentDateTime().toString("hh:mm:ss")
-            self.sections[key].setHtml(html + f'<p style="color:#bed2c4">Updated {stamp}</p>')
+            self.render(key, data, stamp)
+            if key == "stats":
+                self.last_stats = (data, stamp)
         except (ValueError, KeyError, TypeError) as error:
             if key == "stats":
+                self.last_stats = None
                 self.update_gauges()
             self.sections[key].setPlainText(f"HashVault data unavailable · {error}")
         finally:
             reply.deleteLater()
+
+    def render(self, key, data, stamp):
+        if key == "stats":
+            pool, revenue = data["collective"], data["revenue"]
+            rows = [
+                ("Confirmed balance", xmr(revenue['confirmedBalance'], self.quote)),
+                ("Pending rewards", xmr(revenue['unconfirmedBalance']['collective']['total'], self.quote)),
+                ("Payout threshold", xmr(revenue['payoutThreshold'], self.quote)),
+                ("Paid to wallet", xmr(revenue['totalPaid'], self.quote)),
+                ("Payments sent", str(revenue['totalPaymentsSent'])),
+                ("Pool hashrate estimate", f"{pool['hashRate']:,} H/s"),
+                ("Valid shares", f"{pool['validShares']:,}"),
+            ]
+            self.update_gauges(revenue)
+            headers = ()
+        else:
+            headers = ("Worker", "Status", "Pool estimate", "Valid shares")
+            rows = [
+                (w['name'], "Offline" if w['offline'] else "Online",
+                 f"{w['hashRate']:,} H/s", f"{w['validShares']:,}")
+                for w in sorted(data["collective"], key=lambda w: (w['offline'], w['name']))
+                if w['validShares'] or not w['offline']
+            ]
+        html = '<table width="100%" cellspacing="0" cellpadding="8">'
+        if headers:
+            html += "<tr>" + "".join(f'<td bgcolor="#24523e"><b>{h}</b></td>' for h in headers) + "</tr>"
+        for index, row in enumerate(rows):
+            background = "#18392c" if index % 2 == 0 else "#132e24"
+            html += "<tr>" + "".join(
+                f'<td bgcolor="{background}">{escape(value)}</td>' for value in row
+            ) + "</tr>"
+        html += "</table>" if rows else "</table><p>No workers reported yet.</p>"
+        self.sections[key].setHtml(html + f'<p style="color:#bed2c4">Updated {stamp}</p>')
