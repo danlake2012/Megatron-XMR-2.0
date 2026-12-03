@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verus mining dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fc;color:#192c48;font:15px Inter,"Segoe UI",sans-serif}header{background:#2359cb;color:white;padding:23px max(4vw,24px);display:flex;align-items:center;gap:14px}header b{font-size:30px}h1{margin:0;font-size:24px}main{max-width:1450px;margin:auto;padding:24px 4vw}h2{font-size:18px;margin:24px 0 10px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px}article,.panel{background:white;border:1px solid #d8e1ef;border-radius:9px;padding:18px}article strong{display:block;color:#194aa3;font-size:27px;margin:10px 0}small{display:block;color:#526781;line-height:1.55}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:10px;border-bottom:1px solid #e4eaf3;white-space:nowrap}th{font-size:13px;color:#526781}progress{width:85px;accent-color:#2461d5}input{width:85px;padding:7px;border:1px solid #a6b7cf;border-radius:5px}.panel{overflow:auto}label{display:inline-flex;align-items:center;gap:7px}#status{margin:10px 0}</style>
+<header><b aria-hidden="true">Ⓥ</b><h1>Verus mining dashboard</h1></header><main>
+<section><article>Farm hashrate<strong id="rate">—</strong><small id="online"></small></article><article>Accepted shares<strong id="accepted">—</strong><small id="reject"></small></article><article>Projected USD / day<strong id="daily">—</strong><small id="basis"></small></article><article>Earned · last 24h<strong id="actual">—</strong><small>Confirmed pool credits at current quotes</small></article></section>
+<h2>Merge-mined balances</h2><div class="panel"><table><thead><tr><th>Coin</th><th>Pool balance</th><th>USD value</th><th>Paid to wallet</th><th>Next payout</th></tr></thead><tbody id="coins"></tbody></table><small id="status"></small></div>
+<h2>Mining workers</h2><section id="workers"></section>
+<h2>Electricity and net earnings</h2><div class="panel"><label>Measured farm watts <input type="number" min="0" id="watts" placeholder="Watts"></label> <label>USD / kWh <input type="number" min="0" step=".0001" id="tariff"></label><p id="net"></p></div></main>
+<script>
+const by=id=>document.getElementById(id), names=['MEGATRON','OPTIMUS','DELL 5400','DELL 5420'], tickers=['VRSC','CHIPS','vARRR','vDEX'];
+const money=n=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:n!==0&&Math.abs(n)<.01?5:2});
+const number=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:8});
+const last={},previous={};let current={};
+by('watts').value=localStorage.verusWatts||'';by('tariff').value=localStorage.verusTariff||'0.1174';
+for(const [id,key] of [['watts','verusWatts'],['tariff','verusTariff']])by(id).oninput=()=>{localStorage[key]=by(id).value;render(current)};
+function render(state){
+ current=state;const w=state.workers||{}, readings=Object.values(w).filter(Boolean), pool=state.pool||{}, rows=pool.coins||{};
+ const sum=k=>readings.reduce((a,r)=>a+r[k],0),a=sum('accepted'),r=sum('rejected');
+ by('rate').textContent=readings.length?sum('mhs').toFixed(2)+' MH/s':'—';
+ by('online').textContent=readings.length+' / 4 workers reporting';
+ by('accepted').textContent=readings.length?number(a):'—';
+ by('reject').textContent=readings.length?number(r)+' rejected · '+(a+r?(100*a/(a+r)).toFixed(2)+'% accepted':'waiting for shares'):'Waiting for miner readings';
+ by('workers').innerHTML=names.map(n=>{const x=w[n];if(!x)return '<article>'+n+'<strong>—</strong><small>Awaiting reading</small></article>';
+ if(previous[n]&&x.uptime>=previous[n].uptime&&x.accepted>previous[n].accepted)last[n]=Date.now();
+ if(previous[n]&&x.uptime<previous[n].uptime)delete last[n];previous[n]=x;
+ return '<article>'+n+'<strong>'+x.mhs.toFixed(2)+' MH/s</strong><small>CPU '+number(x.temp)+' °C · Uptime '+Math.floor(x.uptime/60)+' min<br>'+number(x.accepted)+' accepted · '+number(x.rejected)+' rejected<br>Last acceptance observed '+(last[n]?Math.floor((Date.now()-last[n])/1000)+'s ago':'—')+'</small></article>'}).join('');
+ by('coins').innerHTML=tickers.map(c=>{const x=rows[c],threshold=c==='VRSC'?.01:.02;return '<tr><td><b>'+c+'</b></td><td>'+number(x?.balance)+'</td><td>'+money(x&&c==='VRSC'&&pool.price!=null?x.balance*pool.price:null)+'</td><td>'+number(x?.paid)+'</td><td>'+(x?'<progress value="'+x.balance+'" max="'+threshold+'"></progress> ':'')+number(threshold)+' '+c+'</td></tr>'}).join('');
+ const vr=rows.VRSC, fresh=pool.ts && Date.now()/1000-pool.ts<600;
+ const value=k=>fresh&&pool.price!=null&&vr?.[k]!=null?vr[k]*pool.price:null;
+ const daily=value('daily');by('daily').textContent=money(daily);by('actual').textContent=money(value('actual'));
+ by('basis').textContent=daily==null?'Waiting for priced credits and 1h of history':'VRSC only · '+vr.hours.toFixed(1)+'h observed';
+ by('status').textContent=(state.error?'Pool refresh unavailable. ':!pool.ts?'Contacting VerusFarm… ':'')+(pool.ts?'Pool snapshot '+new Date(pool.ts*1000).toLocaleTimeString()+'. ':'')+'USD totals cover quoted VRSC only. Missing balances and quotes appear as —.';
+ const watts=by('watts').valueAsNumber,tariff=by('tariff').valueAsNumber,cost=watts*24/1000*tariff;
+ by('net').textContent=watts>0&&tariff>=0?'Power '+money(cost)+'/day · Estimated net (priced coins only) '+money(daily==null?null:daily-cost)+'/day':'Enter measured total watts for all four machines to see daily cost and net.';
+}render({});
+</script></html>

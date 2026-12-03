@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
+from .verus_observer import VerusObserver
 from .verus_telemetry import collect_verus
 from .farm import collect, read_config
 from .coin_manager import CoinSelection
@@ -204,6 +205,10 @@ class WebCommandDeck(QMainWindow):
         self.web=QWebEngineView(self)
         self.setCentralWidget(ObserverDeck(self.web, (self.config.get("wallet_rpc") or {}).get("address", "")))
         self.bridge=Bridge(self)
+        self.verus_observer = VerusObserver(self.config, self.history_path)
+        self.centralWidget().add_observer(self.verus_observer, "Verus Dashboard")
+        if self.coin_selection.selected == "VRSC":
+            self.centralWidget().setCurrentWidget(self.verus_observer)
         self.bridge.alarm.connect(self.reward_popup)
         self.wow_observer = WowObserver(self.bridge.openWowneroSettings)
         self.centralWidget().add_observer(self.wow_observer, "WOW Observer")
@@ -470,6 +475,7 @@ class WebCommandDeck(QMainWindow):
 
     def poll_wownero(self):
         if self.wownero_job is not None:
+        self.verus_observer.workers(readings)
             return
         def collect_wow():
             data = self.wownero_miner.telemetry(self.config["workers"])
@@ -523,7 +529,7 @@ class WebCommandDeck(QMainWindow):
 
     def poll(self):
         self.poll_wow_rewards()
-        if self.coin_selection.selected == "VRSC":
+        if self.coin_selection.selected == "VRSC" or self.verus_observer.isVisible():
             self.poll_verus()
         if self.coin_selection.selected == "ZEPH":
             self.poll_zephyr()
