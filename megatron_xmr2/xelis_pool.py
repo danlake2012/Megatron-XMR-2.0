@@ -59,10 +59,15 @@ class XelisPool:
                 if 0 <= time.time()-quote["last_updated_at"] < 3600 and math.isfinite(quote["usd"]) and quote["usd"] > 0:
                     self.snapshot["usd"] = quote["usd"]
                     self.snapshot["quote_time"] = quote["last_updated_at"]
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            try:
                 request = Request("https://node.xelis.io/json_rpc", data=b'{"jsonrpc":"2.0","id":1,"method":"get_info"}',
                                   headers={"Content-Type": "application/json", "User-Agent": "MEGATRON/2"})
                 with urlopen(request, timeout=5) as response:
-                    reward = json.load(response)["result"]["miner_reward"]
+                    network = json.load(response)["result"]
+                    reward = network["miner_reward"]
+                    self.snapshot["difficulty"] = int(network["difficulty"])
                 self.snapshot["block_xel"] = reward / 100_000_000 * 0.985
             except (OSError, ValueError, KeyError, TypeError):
                 pass

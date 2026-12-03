@@ -8,6 +8,7 @@
   <article>Farm hashrate<strong id="rate">—</strong><small id="reporting">Waiting for miners</small></article>
   <article>Accepted shares<strong id="shares">—</strong><small>NonceWard · last hour</small></article>
   <article>Solo blocks found<strong id="blocks">—</strong><small>NonceWard · this payout address</small></article>
+  <article>Chance of a solo block<strong id="chance">—</strong><small id="horizon">Next hour · current difficulty</small></article>
 </section>
 <h2>Pool balance and payouts</h2>
 <div class="panel"><table><thead><tr><th>Coin</th><th>USD / coin</th><th>Pool owed</th><th>USD value</th><th>Paid to wallet</th><th>Paid value</th></tr></thead>
@@ -21,6 +22,14 @@ function render(data) {
   const p = pool || {};
   const usd = n => n == null || p.usd == null ? null : n * p.usd;
   const online = Object.values(workers).filter(Boolean);
+  const hashesPerHour = online.reduce((sum,w) => sum + w.khs, 0) * 3600000;
+  function chance(hours) {
+    const percent = -100 * Math.expm1(-hours * hashesPerHour / p.difficulty);
+    return percent >= 99.95 ? '>99.9%' : percent.toFixed(1)+'%';
+  }
+  const available = online.length > 0 && p.difficulty > 0;
+  by('chance').textContent = available ? chance(1)+' in 1h' : '—';
+  by('horizon').textContent = available ? chance(24)+' in 24h at current speed and difficulty' : 'Waiting for hashrate and difficulty';
   by('reward').textContent = dollars(usd(p.block_xel), 4);
   by('reward-xel').textContent = (p.block_xel == null ? '' : p.block_xel.toFixed(5) + ' XEL · ') + 'After solo fee';
   by('rate').textContent = online.length ? online.reduce((sum,w) => sum + w.khs, 0).toFixed(2) + ' kH/s' : '—';
