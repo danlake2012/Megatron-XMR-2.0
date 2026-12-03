@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
+from .verus_telemetry import collect_verus
 from .farm import collect, read_config
 from .coin_manager import CoinSelection
 from .wow_observer import WowObserver
@@ -55,6 +56,7 @@ class Bridge(QObject):
     cpuOptimizerStatus=Signal(str)
     coinSelectionChanged=Signal(str)
     zephyrTelemetry=Signal(str)
+    verusTelemetry=Signal(str)
     wowneroTelemetry=Signal(str)
 
     def __init__(self,window):
@@ -80,6 +82,8 @@ class Bridge(QObject):
             self.window.poll_zephyr()
         elif selection.selected == "WOW":
             self.window.poll_wownero()
+        elif selection.selected == "VRSC":
+            self.window.poll_verus()
 
     @Slot()
     def openP2Pool(self):
@@ -166,6 +170,7 @@ class WebCommandDeck(QMainWindow):
         self.wow_price = WowPrice()
         self.reward_poll_at = 0
         self.reward_job = None
+        self.verus_job = None
         self.wownero_job = None
         QApplication.instance().aboutToQuit.connect(self.wownero_miner.terminate_on_exit)
         QApplication.instance().aboutToQuit.connect(self.wownero_miner.lan.close)
@@ -453,6 +458,16 @@ class WebCommandDeck(QMainWindow):
                 self.wow_observer.log_event("REWARD", f"Block {row['height']:,} · {amount:f} WOW · {row['found_by']}")
                 self.bridge.alarm.emit(f"Wownero block {row['height']:,} • Found by: {row['found_by']} • {amount:f} WOW")
 
+    def poll_verus(self):
+        if self.verus_job is None:
+            self.verus_job = Job(lambda: collect_verus(self.config["workers"]))
+            self.verus_job.signals.done.connect(self.verus_received)
+            self.pool.start(self.verus_job)
+
+    def verus_received(self, readings, error):
+        self.verus_job = None
+        self.bridge.verusTelemetry.emit(json.dumps(readings or {}))
+
     def poll_wownero(self):
         if self.wownero_job is not None:
             return
@@ -508,6 +523,8 @@ class WebCommandDeck(QMainWindow):
 
     def poll(self):
         self.poll_wow_rewards()
+        if self.coin_selection.selected == "VRSC":
+            self.poll_verus()
         if self.coin_selection.selected == "ZEPH":
             self.poll_zephyr()
         if self.coin_selection.selected == "WOW" or self.wow_observer.isVisible():

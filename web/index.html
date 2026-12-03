@@ -306,8 +306,27 @@ function applyCoinSelection(payload){
    el('cpu'+i).textContent='CPU: —';
   }
   if(selectedCoin==='ZEPH')renderZephyr(zephyrData);
+  else if(selectedCoin==='VRSC')renderVerus({});
   else renderWownero(wowneroData);
  }
+}
+function renderVerus(workers){
+ if(selectedCoin!=="VRSC")return;
+ let total=0, reporting=0, accepted=0, rejected=0;
+ for(let i=0;i<4;i++){
+  const name=el('label-m'+i).textContent.trim().toUpperCase();
+  const row=workers[name];
+  el('live-worker'+i).textContent=row ? row.mhs.toFixed(2)+' MH/s' : '— MH/s';
+  el('cpu'+i).textContent=row?.temp!=null ? 'CPU: '+row.temp.toFixed(1)+' °C' : 'CPU: —';
+  el('farm'+i).textContent=name+' • '+(row ? (row.mhs>0?'VRSC ONLINE':'VRSC IDLE') : 'NO READING');
+  if(i===3)showOptimusUptime(row?.uptime);
+  if(row){total+=row.mhs;reporting++;accepted+=row.accepted;rejected+=row.rejected;}
+ }
+ el('live-total').textContent=reporting ? total.toFixed(2)+' MH/s' : '— MH/s';
+ el('live-online').textContent=reporting+' / 4 MINERS REPORTING';
+ el('summary-state').textContent=reporting ? accepted+' accepted · '+rejected+' rejected (reporting miners)' : 'Waiting for miner readings';
+ el('live-controls').textContent='VERUSFARM • MERGE MINING';
+ el('coin-view-status').textContent='VerusHash 2.2 · VerusFarm';
 }
 function updateWowClock(){
  if(selectedCoin!=="WOW")return;
@@ -540,6 +559,6 @@ el('fullscreen').onclick=()=>bridge?bridge.toggleFullscreen():document.documentE
 el('minimize').onclick=()=>bridge&&bridge.minimize();
 el('close').onclick=()=>bridge&&bridge.closeApp();
 document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();if(bridge)bridge.toggleFullscreen();else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}});
-if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;el("p2pool-view").disabled=!bridge.openP2Pool;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));bridge.coinSelectionChanged.connect(applyCoinSelection);bridge.zephyrTelemetry.connect(payload=>{zephyrData=JSON.parse(payload);if(selectedCoin==="ZEPH")renderZephyr(zephyrData)});bridge.wowneroTelemetry.connect(payload=>{wowneroData=JSON.parse(payload);if(selectedCoin==="WOW")renderWownero(wowneroData)});bridge.coinSelection(applyCoinSelection);bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);bridge.cpuOptimizerStatus.connect(cpuOptimizerStatus);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
+if(window.qt&&window.QWebChannel){new QWebChannel(qt.webChannelTransport,channel=>{bridge=channel.objects.bridge;el("p2pool-view").disabled=!bridge.openP2Pool;bridge.telemetry.connect(payload=>update(JSON.parse(payload)));if(bridge.verusTelemetry)bridge.verusTelemetry.connect(payload=>renderVerus(JSON.parse(payload)));bridge.coinSelectionChanged.connect(applyCoinSelection);bridge.zephyrTelemetry.connect(payload=>{zephyrData=JSON.parse(payload);if(selectedCoin==="ZEPH")renderZephyr(zephyrData)});bridge.wowneroTelemetry.connect(payload=>{wowneroData=JSON.parse(payload);if(selectedCoin==="WOW")renderWownero(wowneroData)});bridge.coinSelection(applyCoinSelection);bridge.alarm.connect(alarm);bridge.updateStatus.connect(updater);bridge.cpuOptimizerStatus.connect(cpuOptimizerStatus);el('state').textContent='PYTHON BRIDGE CONNECTED • WAITING FOR FARM'})}
 else el('state').textContent='BROWSER PREVIEW ONLY • LAUNCH WITH PYTHON WEBENGINE FOR LIVE DATA';
 </script></body></html>
