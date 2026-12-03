@@ -53,6 +53,9 @@ class WowObserver(QWidget):
             value.setProperty("metric", True)
             grid.addWidget(value, row, 1)
             self.values.append(value)
+        self.sync_status = QLabel("Node sync · awaiting update")
+        self.sync_status.setWordWrap(True)
+        grid.addWidget(self.sync_status, 0, 2)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -98,6 +101,18 @@ class WowObserver(QWidget):
 
     def record_telemetry(self, data, names):
         node = data.get("height"), data.get("synced"), data.get("peers")
+        height, synced, _ = node
+        target = data.get("target") or 0
+        if not height:
+            text = "Node unavailable"
+        elif synced:
+            text = f"Node synced · block {height:,}"
+        elif target > height:
+            percent = (height * 1000 // target) / 10
+            text = f"Node syncing · {percent:.1f}% · {height:,} / {target:,}"
+        else:
+            text = f"Node syncing · block {height:,} · awaiting target"
+        self.sync_status.setText(text)
         if node != self.previous_node:
             height, synced, peers = node
             self.log_event("NODE" if height else "ERROR",

@@ -474,6 +474,7 @@ class WebCommandDeck(QMainWindow):
         elif self.wallet_session == self.wownero_miner.wallet_generation:
             data["wallet"] = self.wallet_stats
         if error:
+            self.wow_observer.sync_status.setText("Node sync status unavailable")
             self.wow_observer.log_event("ERROR", "Worker telemetry unavailable")
         else:
             names = {w["host"]: w["name"] for w in self.config["workers"]}
