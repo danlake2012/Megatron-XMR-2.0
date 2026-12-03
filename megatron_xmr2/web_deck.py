@@ -57,6 +57,7 @@ class Bridge(QObject):
     cpuOptimizerStatus=Signal(str)
     coinSelectionChanged=Signal(str)
     zephyrTelemetry=Signal(str)
+    xelisTelemetry=Signal(str)
     verusTelemetry=Signal(str)
     wowneroTelemetry=Signal(str)
 
@@ -83,6 +84,8 @@ class Bridge(QObject):
             self.window.poll_zephyr()
         elif selection.selected == "WOW":
             self.window.poll_wownero()
+        elif selection.selected == "XEL":
+            self.window.poll_xelis()
         elif selection.selected == "VRSC":
             self.window.poll_verus()
 
@@ -171,6 +174,7 @@ class WebCommandDeck(QMainWindow):
         self.wow_price = WowPrice()
         self.reward_poll_at = 0
         self.reward_job = None
+        self.xelis_job = None
         self.verus_job = None
         self.wownero_job = None
         QApplication.instance().aboutToQuit.connect(self.wownero_miner.terminate_on_exit)
@@ -463,6 +467,16 @@ class WebCommandDeck(QMainWindow):
                 self.wow_observer.log_event("REWARD", f"Block {row['height']:,} · {amount:f} WOW · {row['found_by']}")
                 self.bridge.alarm.emit(f"Wownero block {row['height']:,} • Found by: {row['found_by']} • {amount:f} WOW")
 
+    def poll_xelis(self):
+        if self.xelis_job is None:
+            self.xelis_job = Job(lambda: collect_verus(self.config["workers"], xelis=True))
+            self.xelis_job.signals.done.connect(self.xelis_received)
+            self.pool.start(self.xelis_job)
+
+    def xelis_received(self, readings, error):
+        self.xelis_job = None
+        self.bridge.xelisTelemetry.emit(json.dumps(readings or {}))
+
     def poll_verus(self):
         if self.verus_job is None:
             self.verus_job = Job(lambda: collect_verus(self.config["workers"]))
@@ -529,6 +543,8 @@ class WebCommandDeck(QMainWindow):
 
     def poll(self):
         self.poll_wow_rewards()
+        if self.coin_selection.selected == "XEL":
+            self.poll_xelis()
         if self.coin_selection.selected == "VRSC" or self.verus_observer.isVisible():
             self.poll_verus()
         if self.coin_selection.selected == "ZEPH":
