@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5fc;color:#192c48;font:15px Inter,"Segoe UI",sans-serif}header{background:#2359cb;color:white;padding:23px max(4vw,24px);display:flex;align-items:center;gap:14px}header b{font-size:30px}h1{margin:0;font-size:24px}main{max-width:1450px;margin:auto;padding:24px 4vw}h2{font-size:18px;margin:24px 0 10px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px}article,.panel{background:white;border:1px solid #d8e1ef;border-radius:9px;padding:18px}article strong{display:block;color:#194aa3;font-size:27px;margin:10px 0}small{display:block;color:#526781;line-height:1.55}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:10px;border-bottom:1px solid #e4eaf3;white-space:nowrap}th{font-size:13px;color:#526781}progress{width:85px;accent-color:#2461d5}input{width:85px;padding:7px;border:1px solid #a6b7cf;border-radius:5px}.panel{overflow:auto}label{display:inline-flex;align-items:center;gap:7px}#status{margin:10px 0}</style>
 <header><b aria-hidden="true">Ⓥ</b><h1>Verus mining dashboard</h1></header><main>
-<section><article>Farm hashrate<strong id="rate">—</strong><small id="online"></small></article><article>Accepted shares<strong id="accepted">—</strong><small id="reject"></small></article><article>Projected USD / day<strong id="daily">—</strong><small id="basis"></small></article><article>Earned · last 24h<strong id="actual">—</strong><small>Confirmed pool credits at current quotes</small></article></section>
+<section><article>Farm hashrate<strong id="rate">—</strong><small id="online"></small></article><article>Accepted shares<strong id="accepted">—</strong><small id="reject"></small></article><article><span id="projection-title">Projected USD / day</span><strong id="daily">—</strong><small id="basis"></small></article><article><span id="actual-title">Earned · last 24h</span><strong id="actual">—</strong><small>Confirmed pool credits at current quotes</small></article></section>
 <h2>Merge-mined balances</h2><div class="panel"><table><thead><tr><th>Coin</th><th>USD / coin</th><th>Pool balance</th><th>USD value</th><th>Paid to wallet</th><th>Next payout</th></tr></thead><tbody id="coins"></tbody></table><small id="status"></small></div>
 <h2>Mining workers</h2><section id="workers"></section>
 <h2>Electricity and net earnings</h2><div class="panel"><label>Measured farm watts <input type="number" min="0" id="watts" placeholder="Watts"></label> <label>USD / kWh <input type="number" min="0" step=".0001" id="tariff"></label><p id="net"></p></div></main>
@@ -35,11 +35,17 @@ function render(state){
   return {usd:covered.length?covered.reduce((sum,c)=>sum+rows[c][key]*prices[c],0):null,covered};
  }
  const estimate=total('daily'),actual=total('actual'),daily=estimate.usd;
+ function coverageTitle(result, full, partial){
+  if(result.covered.length===0 || result.covered.length===tickers.length)return full;
+  return result.covered.join(' + ')+' only · '+partial;
+ }
+ by('projection-title').textContent=coverageTitle(estimate,'Projected USD / day','projected per day');
+ by('actual-title').textContent=coverageTitle(actual,'Earned · last 24h','earned in 24h');
  by('daily').textContent=money(daily);by('actual').textContent=money(actual.usd);
  by('actual').nextElementSibling.textContent=actual.covered.length?'24h credits · '+actual.covered.join(', '):'Needs 24h of recorded credits and a quote';
- by('basis').textContent=estimate.covered.length?'Based on recorded credits · '+estimate.covered.join(', '):'Needs 1h of recorded credits and a quote';
+ by('basis').textContent=estimate.covered.length?estimate.covered.length+'/4 coins · '+estimate.covered.map(c=>c+' '+rows[c].hours.toFixed(1)+'h').join(' · '):'Needs 1h of recorded credits and a quote';
  by('status').textContent=(state.error?'Pool refresh unavailable. ':!pool.ts?'Contacting VerusFarm… ':'')+(pool.ts?'Pool snapshot '+new Date(pool.ts*1000).toLocaleTimeString()+'. ':'')+'USD estimates use CoinGecko VRSC and Verus bridge reserve prices, before conversion fees.';
  const watts=by('watts').valueAsNumber,tariff=by('tariff').valueAsNumber,cost=watts*24/1000*tariff;
- by('net').textContent=watts>0&&tariff>=0?'Power '+money(cost)+'/day · Estimated net (priced coins only) '+money(daily==null?null:daily-cost)+'/day':'Enter measured total watts for all four machines to see daily cost and net.';
+ by('net').textContent=watts>0&&tariff>=0?'Power '+money(cost)+'/day · '+(estimate.covered.length===tickers.length?'Estimated farm net '+money(daily-cost)+'/day':'Farm net pending projections for all four coins'):'Enter measured total watts for all four machines to see daily cost and net.';
 }render({});
 </script></html>
