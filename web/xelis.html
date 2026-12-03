@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xelis mining dashboard</title><link rel="stylesheet" href="mining-dashboard.css">
+<header><b aria-hidden="true">ⓧ</b><h1>Xelis mining dashboard</h1></header>
+<main>
+<section>
+  <article>Estimated per solo block<strong id="reward">—</strong><small id="reward-xel">After NonceWard’s solo fee</small></article>
+  <article>Farm hashrate<strong id="rate">—</strong><small id="reporting">Waiting for miners</small></article>
+  <article>Accepted shares<strong id="shares">—</strong><small>NonceWard · last hour</small></article>
+  <article>Solo blocks found<strong id="blocks">—</strong><small>NonceWard · this payout address</small></article>
+</section>
+<h2>Pool balance and payouts</h2>
+<div class="panel"><table><thead><tr><th>Coin</th><th>USD / coin</th><th>Pool owed</th><th>USD value</th><th>Paid to wallet</th><th>Paid value</th></tr></thead>
+<tbody><tr><td><b>XEL</b></td><td id="price">—</td><td id="owed">—</td><td id="owed-usd">—</td><td id="paid">—</td><td id="paid-usd">—</td></tr></tbody></table><small id="status"></small></div>
+<h2>Mining workers</h2><section id="workers"></section>
+</main><script>
+const by = id => document.getElementById(id);
+const dollars = (n, digits) => n == null ? '—' : '$' + n.toFixed(digits);
+function render(data) {
+  const {pool, ...workers} = data;
+  const p = pool || {};
+  const usd = n => n == null || p.usd == null ? null : n * p.usd;
+  const online = Object.values(workers).filter(Boolean);
+  by('reward').textContent = dollars(usd(p.block_xel), 4);
+  by('reward-xel').textContent = (p.block_xel == null ? '' : p.block_xel.toFixed(5) + ' XEL · ') + 'After solo fee';
+  by('rate').textContent = online.length ? online.reduce((sum,w) => sum + w.khs, 0).toFixed(2) + ' kH/s' : '—';
+  by('reporting').textContent = online.length + ' / ' + Object.keys(workers).length + ' workers reporting';
+  for (const key of ['shares','blocks']) by(key).textContent = p[key]?.toLocaleString() ?? '—';
+  by('price').textContent = dollars(p.usd, 5);
+  for (const key of ['owed','paid']) {
+    by(key).textContent = p[key] == null ? '—' : p[key].toLocaleString('en-US',{maximumFractionDigits:8}) + ' XEL';
+    by(key+'-usd').textContent = dollars(usd(p[key]), 4);
+  }
+  by('status').textContent = !pool ? 'Waiting for pool figures' : p.quote_time ? 'USD quote · '+new Date(p.quote_time*1000).toLocaleTimeString() : 'USD quote unavailable';
+  by('workers').replaceChildren(...Object.entries(workers).map(([name,w]) => {
+    const card = document.createElement('article');
+    const rate = document.createElement('strong'), temp = document.createElement('small');
+    rate.textContent = w ? w.khs.toFixed(2)+' kH/s' : 'No reading';
+    temp.textContent = 'CPU temperature · '+(w?.temp == null ? '—' : w.temp.toFixed(1)+' °C');
+    card.append(name, rate, temp);
+    return card;
+  }));
+}
+</script></html>
