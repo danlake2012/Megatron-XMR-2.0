@@ -1,4 +1,5 @@
 """Read-only VerusFarm balances and local credit history."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import re
@@ -37,6 +38,30 @@ def fetch(url):
         return json.load(response)
 
 
+RESERVES = {
+    "VRSC": "i5w5MuNik5NtLcYmNzcvaoixooEebB6MGV",
+    "CHIPS": "iJ3WZocnjG9ufv7GKUA4LijQno5gTMb7tP",
+    "vARRR": "iExBJfZYK7KREDpuhj6PzZBzqMAKaFg7d2",
+    "vDEX": "iHog9UCTrn95qpUBFCZ7kKz7qWdMA8MQ6N",
+}
+
+
+def bridge_ratio(coin):
+    request = Request("https://api.verus.services",
+                      data=json.dumps({"method": "getcurrency", "params": ["Bridge." + coin]}).encode(),
+                      headers={"Content-Type": "application/json", "User-Agent": "MEGATRON/2"})
+    try:
+        with urlopen(request, timeout=10) as response:
+            state = json.load(response)["result"]["bestcurrencystate"]
+        reserves = {r["currencyid"]: r["priceinreserve"] for r in state["reservecurrencies"]}
+        ratio = reserves[RESERVES["VRSC"]] / reserves[RESERVES[coin]]
+        if math.isfinite(ratio) and ratio > 0:
+            return ratio
+    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError):
+        pass
+    return None
+
+
 def earnings(config, path):
     address = payout_address(config)
     data = fetch("https://verus.farm/api/worker_balances?" + address)
@@ -69,7 +94,15 @@ def earnings(config, path):
             price = quote["usd"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return dict(coins=rows, price=price, ts=now)
+    prices = {}
+    if price is not None:
+        prices["VRSC"] = price
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            sidechains = ["CHIPS", "vARRR", "vDEX"]
+            for coin, ratio in zip(sidechains, executor.map(bridge_ratio, sidechains)):
+                if ratio is not None:
+                    prices[coin] = price * ratio
+    return dict(coins=rows, prices=prices, ts=now)
 
 
 class VerusObserver(QWidget):
